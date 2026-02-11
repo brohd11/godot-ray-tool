@@ -201,8 +201,14 @@ func _toggle_tool_gui_elements():
 	var current_tool_path = _get_current_tool()
 	for path in tool_gui_elements.keys():
 		var array = tool_gui_elements[path]
+		var show_gui = path == current_tool_path
 		for e in array:
-			e.visible = path == current_tool_path
+			e.visible = show_gui
+		
+		var overlay_array = tool_overlays.get(path)
+		if overlay_array != null:
+			for overlay in overlay_array:
+				overlay.visible = show_gui
 
 
 func _on_enable_button_toggled(state:bool):

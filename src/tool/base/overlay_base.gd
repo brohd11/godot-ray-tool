@@ -28,3 +28,9 @@ func _overlay_ready():
 
 func _emit_event(_rt_event:RTEvent):
 	rt_event.emit(_rt_event)
+
+func _get_viewport_index():
+	for i in range(4):
+		if EditorInterface.get_editor_viewport_3d(i) == viewport:
+			return i
+	return -1

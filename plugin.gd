@@ -204,7 +204,7 @@ func set_tool_enabled(state:bool):
 func set_current_tool(tool_ins_or_path):
 	if tool_ins_or_path is String:
 		current_tool = _registered_tools[tool_ins_or_path]
-	elif tool_ins_or_path is RTTool:
+	elif tool_ins_or_path is RayToolBase:
 		current_tool = tool_ins_or_path
 	else:
 		printerr("Unsupported tool: %s" % tool_ins_or_path)

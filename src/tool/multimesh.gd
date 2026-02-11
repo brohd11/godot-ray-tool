@@ -1,4 +1,4 @@
-extends RTTool
+extends RayToolBase
 
 var mm_container:FoldContainer
 var mm_node:MultiMeshInstance3D

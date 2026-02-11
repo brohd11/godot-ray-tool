@@ -1,5 +1,5 @@
 @tool
-extends RTTool
+extends RayToolBase
 
 var scene_target:Node
 

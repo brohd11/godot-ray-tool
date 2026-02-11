@@ -1,4 +1,4 @@
-class_name RTTool
+class_name RayToolBase
 extends "res://addons/addon_lib/brohd/alib_editor/misc/editor_raycast/component/3D/tool_3D.gd"
 
 const RTClasses = preload("res://addons/ray_tool/src/classes.gd")
