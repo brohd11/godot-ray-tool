@@ -1,0 +1,140 @@
+extends RTTool
+
+var mm_container:FoldContainer
+var mm_node:MultiMeshInstance3D
+
+
+func get_tool_name():
+	return "MultiMesh"
+
+func get_tool_icon():
+	return ALibEditor.Singletons.EditorIcons.get_icon_white("MultiMeshInstance3D")
+
+func get_gui_elements():
+	mm_container = FoldContainer.new()
+	mm_container.set_title("MultiMesh")
+	
+	var mm_node_hbox = HBoxContainer.new()
+	var set_mm_button:Button = PluginButton.new("MultiMeshInstance3D", _set_multi_mesh_node).get_button()
+	mm_node_hbox.add_child(set_mm_button)
+	var mm_label = Label.new()
+	mm_label.text = "Set MultiMesh Node"
+	mm_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mm_node_hbox.add_child(mm_label)
+	mm_container.add_content(mm_node_hbox)
+	
+	var elements = [mm_container]
+	return elements
+
+func _set_multi_mesh_node():
+	var node = UtilsLocal.get_single_sel_node()
+	if is_instance_valid(node):
+		if mm_node is MultiMeshInstance3D:
+			mm_node = node
+		else:
+			printerr("Must be MultiMeshInstance3D")
+
+
+func draw_cursor():
+	
+	var last_raycast_result = _get_last_raycast_result()
+	if last_raycast_result == null:
+		remove_cursor()
+		return
+	
+	
+	print("DRAW MM")
+	return
+	
+	_change_cursor_instance(_get_selected_asset())
+	var final_transform = _get_raycast_transform(false)
+	cursor_instance.transform = final_transform
+	var scene_root = EditorInterface.get_edited_scene_root()
+	if not cursor_instance.get_parent() == scene_root:
+		if cursor_instance.get_parent() == null:
+			scene_root.add_child(cursor_instance)
+		else:
+			cursor_instance.reparent(scene_root)
+	
+	cursor_draw.emit(last_raycast_result)
+
+func remove_cursor(free_instance:=false):
+	return
+	if not is_instance_valid(cursor_instance):
+		return
+	if cursor_instance.is_inside_tree():
+		cursor_instance.get_parent().remove_child(cursor_instance)
+	if free_instance:
+		cursor_instance.queue_free()
+
+func _change_cursor_instance(new_scene_path:String):
+	return
+	if is_instance_valid(cursor_instance):
+		if ALibRuntime.Utils.UResource.get_object_file_path(cursor_instance) == new_scene_path:
+			return
+		cursor_instance.queue_free()
+	
+	_instance_cursor()
+	var preview_material = UtilsLocal.get_preview_material()
+	var meshes = ALibRuntime.Utils.UNode.get_all_nodes_of_type(cursor_instance, MeshInstance3D)
+	for m:MeshInstance3D in meshes:
+		m.set_surface_override_material(0, preview_material)
+	var colliders = ALibRuntime.Utils.UNode.get_all_nodes_of_type(cursor_instance, CollisionShape3D)
+	for c:CollisionShape3D in colliders:
+		c.disabled = true
+		c.hide()
+
+func _instance_cursor():
+	return
+	cursor_instance = UtilsLocal.instance_file(_get_selected_asset())
+
+
+
+#func handle_key_input(event:InputEvent) -> EventType:
+	#if not event is InputEventKey or not event.is_pressed():
+		#return EventType.NONE
+	#
+	#if event.keycode == KEY_ESCAPE:
+		#return EventType.DISABLE_TOOL
+	#var event_text = event.as_text_keycode()
+	#if event_text in SSPKeys.TEXT_KEYCODES:
+		#return EventType.CUSTOM
+	#return EventType.NONE
+#
+#
+#func intercept_handled_event(event_type:EventType, event:InputEvent, _viewport:Viewport):
+	#if event_type == EventType.DISABLE_TOOL:
+		#remove_preview()
+		#enable(false)
+	#elif event_type == EventType.LMB_PRESSED:
+		#_on_lmb_pressed()
+	#elif event_type == EventType.LMB_PRESSED_CTRL:
+		#_on_lmb_ctrl_pressed()
+	#elif event_type == EventType.LMB_RELEASED:
+		#_on_lmb_released()
+	#elif event_type == EventType.LMB_RELEASED_CTRL:
+		#_on_lmb_ctrl_released()
+	#elif event_type == EventType.WHEEL_UP_CTRL:
+		#ssp_event.emit(RTEvent.PLANE_OFFSET_INCREASE)
+	#elif event_type == EventType.WHEEL_DOWN_CTRL:
+		#ssp_event.emit(RTEvent.PLANE_OFFSET_DECREASE)
+	#elif event_type == EventType.CUSTOM:
+		#if not event is InputEventKey:
+			#return
+		#print("CUSTOM: ", event.as_text_keycode())
+		#var event_as_text = event.as_text_keycode()
+		#if event_as_text == SSPKeys.E:
+			#ssp_event.emit(RTEvent.ROTATION_LEFT)
+		#elif event_as_text == SSPKeys.Q:
+			#ssp_event.emit(RTEvent.ROTATION_RIGHT)
+		#elif event_as_text == SSPKeys.E_SHIFT:
+			#ssp_event.emit(RTEvent.SCALE_UP)
+		#elif event_as_text == SSPKeys.Q_SHIFT:
+			#ssp_event.emit(RTEvent.SCALE_DOWN)
+
+
+func _on_lmb_pressed():
+	pass
+
+func _on_lmb_ctrl_pressed():
+	pass
