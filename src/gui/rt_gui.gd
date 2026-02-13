@@ -1,11 +1,13 @@
 extends VBoxContainer
 
+const FSItemList = preload("res://addons/addon_lib/brohd/alib_editor/ui/item_list/fs_list.gd")
 const EditorRaycast3D = ALibEditor.Singletons.EditorRaycast3D
-const Settings = EditorRaycast3D.Raycast.Settings
+
 const RaycastMode = EditorRaycast3D.Raycast.RaycastMode
 
 const RTClasses = preload("res://addons/ray_tool/src/classes.gd")
 const RayTool = RTClasses.RayTool
+const Settings = RayTool.Settings
 const ToolBelt = RTClasses.ToolBelt
 const UtilsLocal = RTClasses.UtilsLocal
 
@@ -24,9 +26,11 @@ enum PlaceMode{
 var _dock_data:Dictionary
 var dock_button:Button
 
+
+
 var settings_helper:ALibRuntime.Settings.SettingHelperJson
 
-var ssp_instance:RayTool
+var rt_instance:RayTool
 
 var tool_gui_elements:={}
 var tool_overlays:={}
@@ -47,10 +51,19 @@ var raycast_container:FoldContainer
 var raycast_option:OptionButton
 var align_to_normal_check:CheckBox
 
+var grid_container:FoldContainer
+var grid_show_check:CheckBox
+var grid_snap_check:CheckBox
+var grid_size_slider:LineSlider
+var grid_line_thickness_slider:LineSlider
+var grid_visible_size_slider:LineSlider
+
 var plane_container:FoldContainer
 var plane_orientation_option:OptionButton
 var plane_direction_container:Vector3Container
 var plane_offset_slider:LineSlider
+var offset_step_slider:LineSlider
+
 
 var terrain_3D_container:FoldContainer
 var terrain_3D_name_label:Label
@@ -62,6 +75,9 @@ var rotation_container:Vector3Container
 var scale_container:Vector3Container
 var position_container:Vector3Container
 
+var rotation_step_slider:LineSlider
+var scale_step_slider:LineSlider
+
 var randomize_container:FoldContainer
 var randomize_rot_container:Vector3Container
 var rand_rot_enable_button:Button
@@ -70,9 +86,11 @@ var rand_scale_enable_button:Button
 var randomize_pos_container:Vector3Container
 var rand_pos_enable_button:Button
 
-#^ toolbelt
+var current_assets_container:FoldContainer
+var current_asset_sel_rand_check:CheckBox
+var current_asset_item_list:FSItemList
 
-var _asset_tool_belts:= {}
+
 
 func get_dock_data():
 	var data = {}
@@ -81,8 +99,8 @@ func get_dock_data():
 		folded_containers[fold_con.get_title()] = fold_con.is_folded()
 	
 	data[Keys.FOLDED_CONTAINERS] = folded_containers
-	
 	data[Keys.CURRENT_TOOL] = _get_current_tool()
+	data[Keys.OVERLAY_DATA] = _get_overlay_data(Keys.PERSISTENT_DATA_GET)
 	
 	return data
 
@@ -99,6 +117,21 @@ func set_dock_data(dock_data:Dictionary):
 	var current_tool_path = _dock_data.get(Keys.CURRENT_TOOL, "")
 	if current_tool_path:
 		_set_current_tool_by_path(current_tool_path)
+	
+	var overlay_data = _dock_data.get(Keys.OVERLAY_DATA, {})
+	if not overlay_data.is_empty():
+		_set_overlay_data(Keys.PERSISTENT_DATA_SET, overlay_data)
+
+func get_state() -> Dictionary:
+	var state = {}
+	state[Keys.STATE_OVERLAYS] = _get_overlay_data(Keys.STATE_GET)
+	return state
+
+func set_state(state_data:Dictionary):
+	var overlay_data = state_data.get(Keys.STATE_OVERLAYS)
+	if overlay_data != null:
+		_set_overlay_data(Keys.STATE_SET, overlay_data)
+
 
 func _ready() -> void:
 	_build_nodes()
@@ -107,16 +140,19 @@ func _ready() -> void:
 		printerr("Plugin not instanced.")
 		return
 	
-	ssp_instance = RayTool.instance
-	ssp_instance.gui_instance = self
+	rt_instance = RayTool.instance
+	rt_instance.gui_instance = self
 	
 	settings_helper = ALibRuntime.Settings.SettingHelperSingleton.get_file_helper(RayTool.CONFIG_PATH)
 	settings_helper.convert_str_to_var = true
 	settings_helper.set_save_to_file_on_change(false)
 	settings_helper.settings_changed.connect(_on_settings_changed, 1)
+	
 	_on_settings_changed()
 	
 	change_mode(_get_setting(Settings.RAYCAST_MODE, RaycastMode.FREE))
+	
+	
 	
 	dock_button.hide.call_deferred()
 	read_plugin_vars.call_deferred()
@@ -152,11 +188,22 @@ func _on_settings_changed():
 	rotation_container.set_value_no_signal(_get_setting(Settings.TRANSFORM_ROTATION, Vector3.ZERO))
 	scale_container.set_value_no_signal(_get_setting(Settings.TRANSFORM_SCALE, Vector3(1,1,1)))
 	
+	rotation_step_slider.set_value_no_signal(_get_setting(Settings.ROTATION_STEP, 15))
+	scale_step_slider.set_value_no_signal(_get_setting(Settings.SCALE_STEP, 0.1))
+	
+	grid_show_check.set_pressed_no_signal(_get_setting(Settings.GRID_SHOW, true))
+	grid_snap_check.set_pressed_no_signal(_get_setting(Settings.GRID_SNAP, false))
+	grid_size_slider.set_value_no_signal(_get_setting(Settings.GRID_SIZE, 1))
+	grid_line_thickness_slider.set_value_no_signal(_get_setting(Settings.GRID_LINE_THICKNESS, 0.02))
+	grid_visible_size_slider.set_value_no_signal(_get_setting(Settings.GRID_VISIBLE_SIZE, 16))
+	
 	snap_to_terrain_height_check.set_pressed_no_signal(_get_setting(Settings.TERRAIN_SNAP_TO, true))
 	use_all_collision_shapes_check.set_pressed_no_signal(_get_setting(Settings.TERRAIN_USE_ALL_COL, false))
 	
 	plane_direction_container.set_value_no_signal(_get_setting(Settings.PLANE_DIRECTION, Vector3.UP))
 	plane_offset_slider.set_value_no_signal(_get_setting(Settings.PLANE_OFFSET, 0))
+	offset_step_slider.set_value_no_signal(_get_setting(Settings.PLANE_OFFSET_STEP, 0.25))
+	
 	
 	randomize_rot_container.set_value_no_signal(_get_setting(Settings.RANDOMIZE_ROTATION, Vector3.ZERO))
 	randomize_scale_container.set_value_no_signal(_get_setting(Settings.RANDOMIZE_SCALE, Vector3(1,1,1)))
@@ -165,12 +212,16 @@ func _on_settings_changed():
 	rand_scale_enable_button.set_pressed_no_signal(_get_setting(Settings.RANDOMIZE_SCALE_ENABLE, false))
 	#rand_pos_enable_button.button_pressed = _get_setting(Settings.RANDOMIZE_SCALE_ENABLE, false)
 	
+	current_asset_sel_rand_check.set_pressed_no_signal(_get_setting(Settings.CURRENT_ASSET_RAND, false))
+	
+	
+	
 	_set_current_tool(tool_option.selected)
 
 
 func read_plugin_vars():
-	enable_button.button_pressed = ssp_instance.signal_enabled
-	set_terrain_3D_node(ssp_instance.terrain_3D_node)
+	enable_button.button_pressed = rt_instance.signal_enabled
+	set_terrain_3D_node(rt_instance.terrain_3D_node)
 
 func _on_tool_option_selected(index:int):
 	_set_current_tool(index)
@@ -185,12 +236,12 @@ func _set_current_tool_by_path(path:String):
 	print("Could not set tool: %s" % path)
 
 func _set_current_tool(index:int):
-	ssp_instance.set_current_tool(tool_option.get_item_metadata(index))
+	rt_instance.set_current_tool(tool_option.get_item_metadata(index))
 	_toggle_tool_gui_elements()
 
 
 func _get_current_tool(return_path:bool=true):
-	var tool = ssp_instance.current_tool
+	var tool = rt_instance.current_tool
 	if not is_instance_valid(tool):
 		return
 	if return_path:
@@ -212,13 +263,10 @@ func _toggle_tool_gui_elements():
 
 
 func _on_enable_button_toggled(state:bool):
-	ssp_instance.set_signal_enabled(state)
-
-
-
+	rt_instance.set_signal_enabled(state)
 
 func _on_set_terrain_3D_pressed():
-	ssp_instance.set_terrain_3D_node()
+	rt_instance.set_terrain_3D_node()
 
 func set_terrain_3D_node(node:Node):
 	if not is_instance_valid(node):
@@ -234,40 +282,22 @@ func _on_options_button_pressed():
 	right_click_handler.display_on_control(options, options_button)
 	pass
 
-func _update_buttons():
-	
-	
-	pass
 
 func change_mode(new_mode:RaycastMode) -> void:
 	raycast_option.selected = new_mode as int
 	terrain_3D_container.hide()
 	plane_container.hide()
+	grid_container.hide()
 	_toggle_tool_gui_elements()
-
-	#set_grid_visible(false)
 	
 	if new_mode == RaycastMode.FREE:
-		#plugin.gui_instance.surface_container.show()
 		pass
-		
 	elif new_mode == RaycastMode.PLANE:
 		plane_container.show()
-		pass
-		#plugin.gui_instance.plane_container.show()
-		#if snapping_enabled:
-			#show_grid = true
-			#set_grid_visible(grid_display_enabled)
-		
-		#^r FILL
-		#plugin.gui_instance.plane_container.show()
-		#plugin.gui_instance.chance_to_spawn_container.show()
-		#if snapping_enabled:
-			#show_grid = true
-			##set_grid_visible(grid_display_enabled)
+		grid_container.show()
 	elif new_mode == RaycastMode.TERRAIN_3D:
 		terrain_3D_container.show()
-	
+		grid_container.show()
 
 
 func _on_raycast_mode_changed(sel:int):
@@ -283,6 +313,13 @@ func _on_scale_changed(new_val):
 func _on_position_changed(new_val):
 	pass
 	#settings_helper.set_setting(Settings.TRA, new_val)
+
+func _on_rotation_step_changed(new_val:float):
+	_set_setting(Settings.ROTATION_STEP, new_val)
+
+func _on_scale_step_changed(new_val:float):
+	_set_setting(Settings.SCALE_STEP, new_val)
+
 
 func _on_plane_orientation_option_changed(sel:int):
 	if sel == 3:
@@ -315,6 +352,17 @@ func _on_plane_direction_changed(new_value:Vector3):
 func _on_plane_offset_changed(new_value:float):
 	_set_setting(Settings.PLANE_OFFSET, new_value)
 
+func _on_plane_offset_step_changed(new_val:float):
+	_set_setting(Settings.PLANE_OFFSET_STEP, new_val)
+
+func _on_grid_size_changed(new_val:float):
+	_set_setting(Settings.GRID_SIZE, new_val)
+
+func _on_grid_line_thick_changed(new_val:float):
+	_set_setting(Settings.GRID_LINE_THICKNESS, new_val)
+
+func _on_grid_visible_size_changed(new_val:float):
+	_set_setting(Settings.GRID_VISIBLE_SIZE, new_val)
 
 func _on_rand_rotation_changed(new_val):
 	_set_setting(Settings.RANDOMIZE_ROTATION, new_val)
@@ -332,6 +380,11 @@ func _on_rand_position_changed(new_val):
 	pass
 	#_set_setting(Settings.TRA, new_val)
 
+func send_current_assets(assets:PackedStringArray):
+	current_asset_item_list.clear()
+	for path in assets:
+		current_asset_item_list.add_fs_item(path)
+
 
 
 func _get_fold_containers():
@@ -342,73 +395,11 @@ func _get_fold_containers():
 	return containers
 
 
-func _on_mouse_entered_viewport(viewport):
-	return
-	#if not enable_button.button_pressed:
-		#return
-	#var tool_belt = _asset_tool_belts.get(viewport)
-	#tool_belt.show()
-
-func _on_mouse_exited_viewport(viewport:Viewport):
-	return
-	#var current_tool_belt = _asset_tool_belts.get(viewport) as Control
-	#var panel = current_tool_belt.panel_container
-	#print(panel.get_rect())
-	#print(panel.get_local_mouse_position())
-	#var panel_rect = panel.get_rect()
-	#panel_rect.position.x = 0
-	#if panel_rect.has_point(panel.get_local_mouse_position()):
-		#print("ABORT")
-		#return
-	#print("HIDE")
-	#for tool_belt in _asset_tool_belts.values():
-		#tool_belt.hide()
-
-func _on_mouse_exited_tool_belt(viewport:Viewport):
-	return
-	#print(viewport.get_visible_rect())
-	#print(DisplayServer.mouse_get_position())
-	#if viewport.get_visible_rect().has_point(DisplayServer.mouse_get_position()):
-		#return
-	#for tool_belt in _asset_tool_belts.values():
-		#tool_belt.hide()
-
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		#_remove_viewport_guis()
 		_remove_overlays()
 
-
-func _create_viewport_guis():
-	for i in range(4):
-		var viewport = EditorInterface.get_editor_viewport_3d(i)
-		var viewport_control = EditorRaycast3D.get_viewport_control(i)
-		
-		var tool_belt = ToolBelt.new()
-		tool_belt.viewport = viewport
-		tool_belt.item_selected.connect(RayTool.instance.send_paths)
-		_asset_tool_belts[viewport] = tool_belt
-		
-		var target_index = 0
-		while target_index < viewport_control.get_child_count():
-			var child = viewport_control.get_child(target_index)
-			if not child is EditorRaycast3D.Intercept3D:
-				break
-			target_index += 1
-		
-		viewport_control.add_child(tool_belt)
-		viewport_control.move_child(tool_belt, target_index)
-		
-		viewport_control.mouse_entered.connect(_on_mouse_entered_viewport.bind(viewport))
-		viewport_control.mouse_exited.connect(_on_mouse_exited_viewport.bind(viewport))
-		tool_belt.panel_container.mouse_exited.connect(_on_mouse_exited_tool_belt.bind(viewport))
-
-func _remove_viewport_guis():
-	for i in range(4):
-		var viewport_control = EditorRaycast3D.get_viewport_control(i)
-		for c in viewport_control.get_children():
-			if c is ToolBelt:
-				c.queue_free()
 
 func _add_overlay(tool_path, overlay_object):
 	tool_overlays[tool_path] = []
@@ -442,10 +433,41 @@ func _remove_overlays():
 			control.queue_free()
 
 
+func _get_overlay_data(callable_name:StringName):
+	var overlay_data = {}
+	for path in tool_overlays.keys():
+		var overlay_tool_data = {}
+		var overlay_array = tool_overlays.get(path)
+		var viewport_count = 0
+		for overlay:RTOverlay in overlay_array:
+			var overlay_vp_data = overlay.call(callable_name)
+			if overlay_vp_data != null:
+				overlay_tool_data[str(viewport_count)] = overlay_vp_data
+			viewport_count += 1
+		overlay_data[path] = overlay_tool_data
+	return overlay_data
+
+func _set_overlay_data(callable_name:StringName, overlay_data:Dictionary):
+	for path in overlay_data.keys():
+		var overlay_tool_data = overlay_data.get(path)
+		if overlay_tool_data == null: continue
+		var overlay_array = tool_overlays.get(path, [])
+		var viewport_count = 0
+		for overlay:RTOverlay in overlay_array:
+			var overlay_vp_data = overlay_tool_data.get(str(viewport_count), {})
+			if callable_name == Keys.PERSISTENT_DATA_SET:
+				overlay.set_persistent_data(overlay_vp_data)
+			elif callable_name == Keys.STATE_SET:
+				overlay.set_state(overlay_vp_data)
+			viewport_count += 1
+
+
 
 func _build_nodes():
 	if is_instance_valid(enable_button):
 		return
+	
+	var editor_icons = ALibEditor.Singletons.EditorIcons
 	
 	#_create_viewport_guis()
 	
@@ -497,8 +519,10 @@ func _build_nodes():
 	
 	
 	raycast_container = FoldContainer.new()
-	scroll_vbox.add_child(raycast_container)
 	raycast_container.set_title("Raycast")
+	raycast_container.set_icon(editor_icons.get_icon_white("RayCast3D"))
+	scroll_vbox.add_child(raycast_container)
+	
 	
 	var mode_hbox = HBoxContainer.new()
 	var mode_label = Label.new()
@@ -520,32 +544,13 @@ func _build_nodes():
 	
 	align_to_normal_check = CheckBox.new()
 	align_to_normal_check.text = "Align To Normal"
-	align_to_normal_check.toggled.connect(func(tog):settings_helper.set_setting(Settings.ALIGN_TO_NORMAL, tog))
+	align_to_normal_check.toggled.connect(func(tog):_set_setting(Settings.ALIGN_TO_NORMAL, tog))
 	raycast_container.add_content(align_to_normal_check)
-	
-	
-	
-	
-	
-	
-	
-	#tool_container = FoldContainer.new()
-	
-	
-	
-	
-	#tool_container.set_title("Tools")
-	#scroll_vbox.add_child(tool_container)
-	#tool_container.add_content(_get_tools_options())
-	
-	
-	
-	
-	
 	
 	
 	plane_container = FoldContainer.new()
 	plane_container.set_title("Plane")
+	plane_container.set_icon(editor_icons.get_icon_white("PlaneMesh"))
 	scroll_vbox.add_child(plane_container)
 	
 	var plane_orientation_h = HBoxContainer.new()
@@ -567,12 +572,9 @@ func _build_nodes():
 	plane_direction_container.value_changed.connect(_on_plane_direction_changed)
 	plane_container.add_content(plane_rot_data.get(UtilsLocal.Keys.ROOT))
 	
-	var plane_position_hbox = HBoxContainer.new()
-	var plane_pos_label = Label.new()
-	plane_pos_label.text = "Offset"
-	plane_pos_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	plane_position_hbox.add_child(plane_pos_label)
-	plane_offset_slider = LineSlider.new()
+	var plane_position_container_data = UtilsLocal.get_slider_container("Offset", _on_plane_offset_changed, 0)
+	var plane_position_hbox = plane_position_container_data.get(UtilsLocal.Keys.ROOT)
+	plane_offset_slider = plane_position_container_data.get(UtilsLocal.Keys.SLIDER)
 	plane_offset_slider.step = 0.25
 	plane_offset_slider.show_slider = false
 	plane_offset_slider.min_value = -64
@@ -580,19 +582,26 @@ func _build_nodes():
 	plane_offset_slider.allow_greater = true
 	plane_offset_slider.allow_lesser = true
 	plane_offset_slider.suffix = "m"
-	plane_offset_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	plane_position_hbox.add_child(plane_offset_slider)
-	plane_offset_slider.value_changed.connect(_on_plane_offset_changed)
-	var plane_pos_reset_button = PluginButton.new("Reload", plane_offset_slider.set_value.bind(0), "Reset values.").get_button()
-	plane_position_hbox.add_child(plane_pos_reset_button)
 	
 	plane_container.add_content(plane_position_hbox)
 	
+	plane_container.add_content(HSeparator.new())
 	
+	var plane_offset_step_data = UtilsLocal.get_slider_container("Offset Adjust Step", _on_plane_offset_step_changed, 0.25)
+	offset_step_slider = plane_offset_step_data.get(UtilsLocal.Keys.SLIDER)
+	offset_step_slider.step = 0.25
+	offset_step_slider.show_slider = false
+	offset_step_slider.min_value = 0
+	offset_step_slider.max_value = 100
+	offset_step_slider.allow_greater = true
+	offset_step_slider.allow_lesser = false
+	offset_step_slider.suffix = "m"
+	plane_container.add_content(plane_offset_step_data.get(UtilsLocal.Keys.ROOT))
 	
 	
 	terrain_3D_container = FoldContainer.new()
 	terrain_3D_container.set_title("Terrain 3D")
+	terrain_3D_container.set_icon(_get_terrain_icon(true))
 	scroll_vbox.add_child(terrain_3D_container)
 	
 	var terrain_3D_hbox = HBoxContainer.new()
@@ -614,17 +623,69 @@ func _build_nodes():
 	
 	snap_to_terrain_height_check = CheckBox.new()
 	snap_to_terrain_height_check.text = "Snap to Terrain"
-	snap_to_terrain_height_check.toggled.connect(func(state):settings_helper.set_setting(Settings.TERRAIN_SNAP_TO, state))
+	snap_to_terrain_height_check.toggled.connect(func(state):_set_setting(Settings.TERRAIN_SNAP_TO, state))
 	terrain_3D_container.add_content(snap_to_terrain_height_check)
 	
 	use_all_collision_shapes_check = CheckBox.new()
 	use_all_collision_shapes_check.text = "Use All Collision Shapes"
-	use_all_collision_shapes_check.toggled.connect(func(state):settings_helper.set_setting(Settings.TERRAIN_USE_ALL_COL, state))
+	use_all_collision_shapes_check.toggled.connect(func(state):_set_setting(Settings.TERRAIN_USE_ALL_COL, state))
 	terrain_3D_container.add_content(use_all_collision_shapes_check)
+	
+	
+	grid_container = FoldContainer.new()
+	grid_container.set_title("Grid")
+	grid_container.set_icon(_get_icon("Grid"))
+	scroll_vbox.add_child(grid_container)
+	
+	grid_show_check = CheckBox.new()
+	grid_show_check.text = "Show Grid"
+	grid_show_check.toggled.connect(func(tog):_set_setting(Settings.GRID_SHOW, tog))
+	grid_container.add_content(grid_show_check)
+	
+	grid_snap_check = CheckBox.new()
+	grid_snap_check.text = "Snap to Grid"
+	grid_snap_check.toggled.connect(func(tog):_set_setting(Settings.GRID_SNAP, tog))
+	grid_container.add_content(grid_snap_check)
+	
+	var grid_size_container_data = UtilsLocal.get_slider_container("Grid Size", _on_grid_size_changed, 1)
+	grid_size_slider = grid_size_container_data.get(UtilsLocal.Keys.SLIDER)
+	grid_size_slider.step = 0.25
+	grid_size_slider.show_slider = false
+	grid_size_slider.min_value = 0.25
+	grid_size_slider.max_value = 16
+	grid_size_slider.allow_greater = true
+	grid_size_slider.allow_lesser = false
+	grid_size_slider.suffix = "m"
+	grid_container.add_content(grid_size_container_data.get(UtilsLocal.Keys.ROOT))
+	
+	var grid_line_container_data = UtilsLocal.get_slider_container("Line Thickness", _on_grid_line_thick_changed, 0.02)
+	grid_line_thickness_slider = grid_line_container_data.get(UtilsLocal.Keys.SLIDER)
+	grid_line_thickness_slider.step = 0.001
+	grid_line_thickness_slider.show_slider = false
+	grid_line_thickness_slider.min_value = 0.001
+	grid_line_thickness_slider.max_value = 2
+	grid_line_thickness_slider.allow_greater = false
+	grid_line_thickness_slider.allow_lesser = false
+	grid_line_thickness_slider.suffix = "m"
+	grid_container.add_content(grid_line_container_data.get(UtilsLocal.Keys.ROOT))
+	
+	var grid_vis_size_container_data = UtilsLocal.get_slider_container("Visible Size", _on_grid_visible_size_changed, 16)
+	grid_visible_size_slider = grid_vis_size_container_data.get(UtilsLocal.Keys.SLIDER)
+	grid_visible_size_slider.step = 1
+	grid_visible_size_slider.show_slider = false
+	grid_visible_size_slider.min_value = 1
+	grid_visible_size_slider.max_value = 32
+	grid_visible_size_slider.allow_greater = true
+	grid_visible_size_slider.allow_lesser = false
+	grid_visible_size_slider.suffix = "m"
+	grid_container.add_content(grid_vis_size_container_data.get(UtilsLocal.Keys.ROOT))
+	
+	grid_container.set_folded(true)
 	
 	
 	transform_container = FoldContainer.new()
 	transform_container.set_title("Transform")
+	transform_container.set_icon(_get_icon("ToolMove"))
 	scroll_vbox.add_child(transform_container)
 	transform_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	
@@ -644,10 +705,39 @@ func _build_nodes():
 	scale_container.value_changed.connect(_on_scale_changed)
 	position_container.value_changed.connect(_on_position_changed)
 	
+	transform_container.add_content(HSeparator.new())
+	var shortcut_label = Label.new()
+	shortcut_label.text = "Shortcut Step"
+	transform_container.add_content(shortcut_label)
+	
+	var rotation_step_data = UtilsLocal.get_slider_container("Rotation", _on_rotation_step_changed, 15)
+	rotation_step_slider = rotation_step_data.get(UtilsLocal.Keys.SLIDER) as LineSlider
+	rotation_step_slider.allow_lesser = false
+	rotation_step_slider.allow_greater = false
+	rotation_step_slider.step = 1
+	rotation_step_slider.suffix = "°"
+	rotation_step_slider.min_value = 1
+	rotation_step_slider.max_value = 360
+	rotation_step_slider.show_slider = false
+	
+	transform_container.add_content(rotation_step_data.get(UtilsLocal.Keys.ROOT))
+	
+	var scale_step_data = UtilsLocal.get_slider_container("Rotation", _on_scale_step_changed, 0.1)
+	scale_step_slider = scale_step_data.get(UtilsLocal.Keys.SLIDER) as LineSlider
+	scale_step_slider.allow_lesser = false
+	scale_step_slider.allow_greater = false
+	scale_step_slider.step = 0.05
+	scale_step_slider.min_value = 0.05
+	scale_step_slider.max_value = 1
+	scale_step_slider.show_slider = false
+	
+	transform_container.add_content(scale_step_data.get(UtilsLocal.Keys.ROOT))
+	
 	transform_container.set_folded(true)
 	
 	randomize_container = FoldContainer.new()
 	randomize_container.set_title("Randomize")
+	randomize_container.set_icon(_get_icon("RandomNumberGenerator"))
 	scroll_vbox.add_child(randomize_container)
 	
 	var _rand_rot_data = UtilsLocal.get_vector_container(VectorContainer.Mode.ROTATION)
@@ -683,6 +773,28 @@ func _build_nodes():
 	randomize_pos_container.value_changed.connect(_on_rand_position_changed)
 	
 	randomize_container.set_folded(true)
+	
+	
+	current_assets_container = FoldContainer.new()
+	current_assets_container.set_title("Current Assets")
+	current_assets_container.set_icon(_get_icon("PackedScene"))
+	scroll_vbox.add_child(current_assets_container)
+	
+	current_asset_sel_rand_check = CheckBox.new()
+	current_asset_sel_rand_check.text = "Select Random Asset"
+	current_asset_sel_rand_check.icon = EditorInterface.get_editor_theme().get_icon("RandomNumberGenerator", "EditorIcons")
+	current_asset_sel_rand_check.toggled.connect(func(tog):_set_setting(Settings.CURRENT_ASSET_RAND, tog))
+	current_assets_container.add_content(current_asset_sel_rand_check)
+	
+	current_asset_item_list = FSItemList.new()
+	current_asset_item_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	current_asset_item_list.custom_minimum_size.y = 128
+	current_asset_item_list.fixed_column_width = 64
+	current_asset_item_list.max_columns = 0
+	current_asset_item_list.icon_mode = ItemList.ICON_MODE_TOP
+	current_asset_item_list.max_text_lines = 2
+	current_assets_container.add_content(current_asset_item_list)
+	
 
 
 func _get_tools_options():
@@ -734,16 +846,25 @@ func _get_tools_options():
 	
 	return tool_hbox
 
+func _get_icon(string:String):
+	return EditorInterface.get_editor_theme().get_icon(string, "EditorIcons")
 
-
-
-
-static func _get_terrain_icon():
+static func _get_terrain_icon(white:=false):
 	var icon_path = "res://addons/terrain_3d/icons/terrain3d.svg"
 	if FileAccess.file_exists(icon_path):
-		return load(icon_path)
+		var texture = load(icon_path)
+		if white:
+			texture = ALibRuntime.Utils.UResource.get_modulated_icon(texture)
+		return texture
 
 
 class Keys:
-	const CURRENT_TOOL = &"CURRENT_TOOL"
-	const FOLDED_CONTAINERS = &"FOLDED_CONTAINERS"
+	const STATE_OVERLAYS = &"rt_gui.keys.state_overlays"
+	const CURRENT_TOOL = &"rt_gui.keys.current_tool"
+	const FOLDED_CONTAINERS = &"rt_gui.keys.folded_containers"
+	const OVERLAY_DATA = &"rt_gui.keys.overlay_data"
+	
+	const STATE_GET = &"get_state"
+	const STATE_SET = &"set_state"
+	const PERSISTENT_DATA_GET = &"get_persistent_data"
+	const PERSISTENT_DATA_SET = &"set_persistent_data"

@@ -15,6 +15,7 @@ func get_tool_icon():
 func get_gui_elements():
 	var container = FoldContainer.new()
 	container.set_title("Standard Place")
+	container.set_icon(EditorInterface.get_editor_theme().get_icon("ToolSelect", "EditorIcons"))
 	var hbox = HBoxContainer.new()
 	scene_target_button = PluginButton.new("Node", _on_set_scene_target_pressed, "Set scene target for placement.").get_button()
 	hbox.add_child(scene_target_button)
@@ -85,6 +86,7 @@ func _on_lmb_pressed():
 		return
 	var transform = _get_raycast_transform(true)
 	place_node(selected_asset, transform)
+	rt_event.emit(RTEvent.NEXT_ASSET)
 
 func _on_lmb_ctrl_pressed():
 	if not _scene_target_valid(): return

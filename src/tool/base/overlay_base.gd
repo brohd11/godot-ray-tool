@@ -34,3 +34,15 @@ func _get_viewport_index():
 		if EditorInterface.get_editor_viewport_3d(i) == viewport:
 			return i
 	return -1
+
+func get_state() -> Dictionary:
+	return {}
+
+func set_state(_state:Dictionary):
+	return
+
+func get_persistent_data():
+	return
+
+func set_persistent_data(data:Dictionary):
+	pass

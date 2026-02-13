@@ -124,13 +124,31 @@ static func get_vector_container(type:VectorContainer.Mode=VectorContainer.Mode.
 	
 	return { Keys.ROOT:vbox, Keys.VECTOR: vector_container, Keys.ENABLE: en_button }
 
-
+static func get_slider_container(text:="", value_changed_call=null, default_val=null):
+	var hbox = HBoxContainer.new()
+	hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var label = Label.new()
+	label.text = text
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbox.add_child(label)
+	var slider = LineSlider.new()
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hbox.add_child(slider)
+	slider.value_changed.connect(value_changed_call)
+	if default_val == null:
+		default_val = 0
+	var reset_button = PluginButton.new("Reload", slider.set_value.bind(default_val), "Reset values.").get_button()
+	hbox.add_child(reset_button)
+	return {Keys.ROOT: hbox, Keys.SLIDER:slider, Keys.RESET:reset_button}
 
 
 class Keys:
-	const ROOT = &"ROOT"
-	const VECTOR = &"VECTOR"
-	const ENABLE = &"ENABLE"
+	const ROOT = &"utils_local.keys.root"
+	const VECTOR = &"utils_local.keys.vector"
+	const ENABLE = &"utils_local.keys.enable"
+	const RESET = &"utils_local.keys.reset"
+	const SLIDER = &"utils_local.keys.slider"
+	
 	
 	const TERRAIN_3D_PLUGIN_NAME = "terrain_3d"
 	const TERRAIN_3D = "Terrain3D"

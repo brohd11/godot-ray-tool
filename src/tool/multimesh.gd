@@ -13,6 +13,7 @@ func get_tool_icon():
 func get_gui_elements():
 	mm_container = FoldContainer.new()
 	mm_container.set_title("MultiMesh")
+	mm_container.set_icon(get_tool_icon())
 	
 	var mm_node_hbox = HBoxContainer.new()
 	var set_mm_button:Button = PluginButton.new("MultiMeshInstance3D", _set_multi_mesh_node).get_button()

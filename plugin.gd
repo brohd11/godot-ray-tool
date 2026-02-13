@@ -3,13 +3,12 @@ extends EditorPlugin
 
 const UFile = ALibRuntime.Utils.UFile
 const EditorRaycast3D = ALibEditor.Singletons.EditorRaycast3D
-const Settings = EditorRaycast3D.Raycast.Settings
+const RaycastMode = EditorRaycast3D.Raycast.RaycastMode
 
 const RTClasses = preload("res://addons/ray_tool/src/classes.gd")
 const Gui = RTClasses.Gui
 const UtilsLocal = RTClasses.UtilsLocal
 
-const GRID_MATERIAL = RTClasses.GRID_MATERIAL
 const CONFIG_PATH = "user://addons/ray_tool/config.json"
 
 const SEND_TO_RT_SIGNAL = &"rt_send_asset"
@@ -23,6 +22,7 @@ enum RTEvent{
 	PLANE_OFFSET_INCREASE,
 	PLANE_OFFSET_DECREASE,
 	DISABLE,
+	NEXT_ASSET,
 }
 
 static func register_tool(tool_instance:RefCounted, tool_path:String):
@@ -39,6 +39,8 @@ var _registered_tools:= {}
 var dm_instance:DockManager.InstanceManager
 var settings_helper:ALibRuntime.Settings.SettingHelperJson
 
+var settings_helper_editor:ALibEditor.Settings.SettingHelperEditor
+
 var signal_enabled:bool = false
 var tool_enabled:bool = false
 
@@ -48,7 +50,7 @@ var gui_instance:Gui
 var _gui_update_queued:=false
 
 var selected_asset:String
-var current_assets = []
+var current_assets:Array = []
 
 var current_tool
 
@@ -57,13 +59,14 @@ var current_tool
 
 #var grid_offset: Node3D
 var grid: MeshInstance3D
-var grid_mat:ShaderMaterial
-var grid_display_enabled := true
-var grid_size:= 1
+var grid_plane_mat:ShaderMaterial
+var grid_plane_mesh:PlaneMesh
+var grid_terrain_mat:ShaderMaterial
+var grid_terrain_mesh:BoxMesh
 
+var grid_fill_color:Color = Color(0.192, 0.749, 0.957, 0.059)
+var grid_line_color:Color = Color(0.729, 0.557, 0.039, 0.349)
 
-var rotation_step:float = 15
-var plane_offset_step:float = 0.25
 
 
 
@@ -101,6 +104,12 @@ func _enter_tree() -> void:
 	settings_helper.set_save_to_file_on_change(false)
 	settings_helper.settings_changed.connect(_on_settings_changed, 1)
 	
+	settings_helper_editor = ALibEditor.Settings.SettingHelperEditor.new()
+	settings_helper_editor.subscribe_property(self, EditorSet.GRID_FILL_COLOR_PROP, EditorSet.GRID_FILL_COLOR)
+	settings_helper_editor.subscribe_property(self, EditorSet.GRID_LINE_COLOR_PROP, EditorSet.GRID_LINE_COLOR)
+	settings_helper_editor.initialize()
+	
+	
 	EditorGlobalSignals.subscribe(SEND_TO_RT_SIGNAL, _on_send_to_rt_external)
 	EditorGlobalSignals.subscribe(SEND_TO_RT_INTERNAL, _on_send_to_rt_internal)
 	
@@ -112,7 +121,7 @@ func _enter_tree() -> void:
 	#
 	#EditorInterface.get_selection().selection_changed.connect(_on_editor_selection_changed, 1)
 	
-	setup_grid_mesh()
+	_setup_grid_meshes()
 	
 	_on_settings_changed.call_deferred() #^ this is causing issues
 
@@ -198,7 +207,7 @@ func set_tool_enabled(state:bool):
 	else:
 		current_tool.enable(false)
 		current_tool.remove_cursor()
-	set_grid_visible(state)
+	_set_grid_visible(state)
 	_update_gui()
 
 func set_current_tool(tool_ins_or_path):
@@ -245,23 +254,37 @@ func _recieve_paths(paths:Array):
 	if paths.is_empty():
 		set_current_assets([])
 		return
-	var path = paths[0]
-	if path == EditorInterface.get_edited_scene_root().scene_file_path:
-		print("Path is the current scene.")
-		return
-	if not UtilsLocal.is_file_node3D(path):
-		printerr("File does not appear to be Node3D: %s" % path)
-		return
-	print("SETTING PATH")
-	set_current_assets([path])
+	var valid_paths = []
+	for path in paths:
+		if path ==  EditorInterface.get_edited_scene_root().scene_file_path:
+			print("Path is the current scene.")
+			continue
+		if not UtilsLocal.is_file_node3D(path):
+			printerr("File does not appear to be Node3D: %s" % path)
+			continue
+		valid_paths.append(path)
+	
+	set_current_assets(valid_paths)
 
 
-func set_current_assets(array:PackedStringArray): # Maybe have a history or multiselect
+func set_current_assets(array:Array): # Maybe have a history or multiselect
 	current_assets = array
+	if is_instance_valid(gui_instance):
+		gui_instance.send_current_assets(current_assets)
 	if current_assets.is_empty():
 		select_asset("")
 		return
-	select_asset(current_assets[0])
+	select_from_current_assets(0)
+
+func select_from_current_assets(index:=-1):
+	if index == -1:
+		index = 0
+		var selected = current_assets[index]
+		if _get_setting(Settings.CURRENT_ASSET_RAND, false):
+			selected = current_assets.pick_random()
+		select_asset(selected)
+	else:
+		select_asset(current_assets[min(current_assets.size() - 1, index)])
 
 func select_asset(path:String):
 	selected_asset = path
@@ -292,6 +315,8 @@ func _on_rt_event(event:RTEvent):
 		adjust_plane_offset(true)
 	elif event == RTEvent.PLANE_OFFSET_DECREASE:
 		adjust_plane_offset(false)
+	elif event == RTEvent.NEXT_ASSET:
+		select_from_current_assets()
 	
 	adjust_grid_position()
 	if is_instance_valid(current_tool):
@@ -300,33 +325,33 @@ func _on_rt_event(event:RTEvent):
 
 func adjust_transform_scale(increase:bool):
 	var transform_scale = _get_setting(Settings.TRANSFORM_SCALE, Vector3(1,1,1))
+	var adjust_amount = _get_setting(Settings.SCALE_STEP, 0.1)
+	var adjust_vector = Vector3(adjust_amount,adjust_amount,adjust_amount)
 	if increase:
-		transform_scale += Vector3(0.1,0.1,0.1)
+		transform_scale += adjust_vector
 	else:
-		transform_scale -= Vector3(0.1,0.1,0.1)
-	if transform_scale <= Vector3(0.05,0.05,0.05):
-		transform_scale = Vector3(0.1,0.1,0.1)
+		transform_scale -= adjust_vector
+	if transform_scale < Vector3(0.05,0.05,0.05):
+		transform_scale = Vector3(0.05,0.05,0.05)
 	_set_setting(Settings.TRANSFORM_SCALE, transform_scale)
 
 func adjust_tranform_rotation(increase:bool):
 	var transform_rotation = _get_setting(Settings.TRANSFORM_ROTATION, Vector3.ZERO)
+	var adjust_amount = _get_setting(Settings.ROTATION_STEP, 15)
 	if increase:
-		transform_rotation.y = wrapf(transform_rotation.y + rotation_step, -360, 360.0)
+		transform_rotation.y = wrapf(transform_rotation.y + adjust_amount, -360, 360.0)
 	else:
-		transform_rotation.y = wrapf(transform_rotation.y - rotation_step, -360, 360.0)
+		transform_rotation.y = wrapf(transform_rotation.y - adjust_amount, -360, 360.0)
 	_set_setting(Settings.TRANSFORM_ROTATION, transform_rotation)
 
 func adjust_plane_offset(increase:bool):
 	var plane_offset = _get_setting(Settings.PLANE_OFFSET, 0)
+	var adjust_amount = _get_setting(Settings.PLANE_OFFSET_STEP, 0.25)
 	if increase:
-		plane_offset += plane_offset_step
+		plane_offset += adjust_amount
 	else:
-		plane_offset -= plane_offset_step
+		plane_offset -= adjust_amount
 	_set_setting(Settings.PLANE_OFFSET, plane_offset)
-
-
-
-#region To be built
 
 
 
@@ -334,24 +359,53 @@ func _on_tool_cursor_drawn(raycast_data:Dictionary):
 	var position = raycast_data.get(EditorRaycast3D.Raycast.POSITION) as Vector3
 	_set_grid_position(position)
 
-func set_grid_visible(visible: bool) -> void:
-	if _get_setting(Settings.RAYCAST_MODE, EditorRaycast3D.Raycast.RaycastMode.FREE) == EditorRaycast3D.Raycast.RaycastMode.PLANE:
+func _set_grid_visible(visible: bool) -> void:
+	var show_grid = _get_setting(Settings.GRID_SHOW, true)
+	var ray_mode = _get_setting(Settings.RAYCAST_MODE, RaycastMode.FREE) as RaycastMode
+	if ray_mode == RaycastMode.TERRAIN_3D:
+		show_grid = show_grid and EditorInterface.is_plugin_enabled(Keys.TERRAIN_3D_PLUGIN_NAME)
+	
+	if show_grid and (ray_mode == RaycastMode.PLANE or ray_mode == RaycastMode.TERRAIN_3D):
+		if ray_mode == RaycastMode.PLANE:
+			grid.mesh = grid_plane_mesh
+		elif ray_mode == RaycastMode.TERRAIN_3D:
+			grid.mesh = grid_terrain_mesh
+			_set_terrain_grid_mesh_size()
+		_adjust_grid_shader()
 		grid.visible = visible
 	else:
 		grid.visible = false
 
 
-func setup_grid_mesh() -> void:
+func _setup_grid_meshes() -> void:
 	grid = MeshInstance3D.new()
-	var mesh = PlaneMesh.new()
-	mesh.size = Vector2(64, 64)
-	grid.mesh = mesh
-	grid_mat = ShaderMaterial.new()
-	grid_mat.shader = GRID_MATERIAL
-	mesh.material = grid_mat
+	grid.position.y = 0.05
+	grid_plane_mesh = PlaneMesh.new()
+	grid_plane_mesh.size = Vector2(64, 64)
+	grid_plane_mat = ShaderMaterial.new()
+	grid_plane_mat.shader = RTClasses.GRID_PLANE_MATERIAL
+	grid_plane_mesh.material = grid_plane_mat
+	
+	grid_terrain_mesh = BoxMesh.new()
+	grid_terrain_mat = ShaderMaterial.new()
+	grid_terrain_mat.shader = RTClasses.GRID_TERRAIN_MATERIAL
+	grid_terrain_mesh.material = grid_terrain_mat
+	_set_terrain_grid_mesh_size()
+	
 	grid.hide()
 	_adjust_grid_shader()
 	_add_grid_to_tree()
+
+
+func _set_terrain_grid_mesh_size():
+	if is_instance_valid(terrain_3D_node):
+		terrain_3D_node.data.calc_height_range(true) #^ this may need to be cached, need to profile
+		var height_range = terrain_3D_node.data.get_height_range()
+		var clamped_height = max(10, height_range.y - height_range.x)
+		grid.mesh.size = Vector3(64, clamped_height, 64)
+	else:
+		grid.mesh.size = Vector3(64, 64, 64)
+	
 
 func _add_grid_to_tree():
 	if not is_instance_valid(grid):
@@ -362,8 +416,6 @@ func _add_grid_to_tree():
 	var scene_root = EditorInterface.get_edited_scene_root()
 	if is_instance_valid(scene_root):
 		scene_root.add_child(grid)
-	#if is_instance_valid(scene_root):
-		#scene_root.add_child(grid)
 
 func _remove_grid_from_tree():
 	if not is_instance_valid(grid):
@@ -372,6 +424,12 @@ func _remove_grid_from_tree():
 		grid.get_parent().remove_child(grid)
 
 func adjust_grid_position():
+	var ray_mode = _get_setting(Settings.RAYCAST_MODE, RaycastMode.FREE) as RaycastMode
+	if ray_mode == RaycastMode.TERRAIN_3D:
+		grid.global_rotation = Vector3.ZERO #^ set to up in terrain 3d mode
+		_adjust_grid_shader()
+		return
+		
 	var plane_orientation = _get_setting(Settings.PLANE_DIRECTION, Vector3.UP) as Vector3
 	var plane_offset = _get_setting(Settings.PLANE_OFFSET, 0)
 	if is_zero_approx(plane_offset):
@@ -397,57 +455,16 @@ func _set_grid_position(position:Vector3):
 		position.y = 0.02
 	grid.position = position
 
+
 func _adjust_grid_shader(_position=null):
-	grid_mat.set_shader_parameter("line_color", Color.DARK_GOLDENROD)
-	var fill_color = Color.CADET_BLUE
-	fill_color.a = 0.1
-	grid_mat.set_shader_parameter("fill_color", fill_color)
-	grid_mat.set_shader_parameter("grid_size", grid_size)
-	#if position != null:
-		#grid_mat.set_shader_parameter("mouse_world_position", position)
+	for mat in [grid_plane_mat, grid_terrain_mat]:
+		mat.set_shader_parameter("line_color", grid_line_color)
+		mat.set_shader_parameter("fill_color", grid_fill_color)
+		mat.set_shader_parameter("grid_size", _get_setting(Settings.GRID_SIZE, 1))
+		mat.set_shader_parameter("line_thickness", _get_setting(Settings.GRID_LINE_THICKNESS, 0.02))
+		mat.set_shader_parameter("projection_range", _get_setting(Settings.GRID_VISIBLE_SIZE, 16))
 
 
-func setup_fill_mesh() -> void:
-	pass
-	#fill_mesh = MeshInstance3D.new()
-	#fill_mesh.mesh = BoxMesh.new()
-	#var material := StandardMaterial3D.new()
-	#material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-	#material.albedo_color.a = 0.1
-	#fill_mesh.mesh.surface_set_material(0, material)
-	#fill_mesh.hide()
-	#plugin.add_child(fill_mesh)
-
-func set_snapping_step(value: float) -> void:
-	pass
-	#snapping_step = maxf(0.1, value)
-	#if is_instance_valid(grid_mesh):
-		#grid_mesh.mesh.surface_get_material(0).set_shader_parameter("grid_step", snapping_step)
-
-func set_plane_normal(normal: int) -> void:
-	pass
-	#plane_normal = normal
-	#if not is_instance_valid(grid_mesh):
-		#return
-	#match plane_normal:
-		#0:
-			#plane.normal = Vector3.UP
-			#grid_mesh.rotation = Vector3.ZERO
-		#1:
-			#plane.normal = Vector3.BACK
-			#grid_mesh.rotation = Vector3(PI/2.0, 0.0, 0.0)
-		#2:
-			#plane.normal = Vector3.RIGHT
-			#grid_mesh.rotation = Vector3(0.0, 0.0, PI/2.0)
-
-
-
-
-
-
-
-
-#endregion
 
 func _on_scene_changed(scene_root) -> void:
 	if not is_instance_valid(terrain_3D_node) or not terrain_3D_node.is_part_of_edited_scene():
@@ -468,6 +485,10 @@ func _set_state(state: Dictionary) -> void:
 	for tool in _registered_tools.values():
 		tool.set_state(state)
 	
+	var gui_state = state.get(Keys.STATE_GUI)
+	if gui_state != null and is_instance_valid(gui_instance):
+		gui_instance.set_state(gui_state)
+	
 	print("SET STATE: ", state)
 
 func _get_state():
@@ -480,6 +501,9 @@ func _get_state():
 	for tool in _registered_tools.values():
 		state.merge(tool.get_state())
 	
+	if is_instance_valid(gui_instance):
+		state[Keys.STATE_GUI] = gui_instance.get_state()
+	
 	print("GET STATE ", state)
 	return state
 
@@ -488,9 +512,54 @@ func _get_state():
 	#
 
 
+static func get_tool_persistent_data(tool_dict):
+	var all_data = {}
+	for path in tool_dict.keys():
+		var overlay_data = {}
+		
+		var overlay_array = tool_dict.get(path)
+		var viewport_count = 0
+		for overlay:RTOverlay in overlay_array:
+			var persistent_data = overlay.get_persistent_data()
+			if persistent_data != null:
+				overlay_data[viewport_count] = persistent_data
+			viewport_count += 1
+		all_data[path] = overlay_data
+	return all_data
+
+static func set_tool_persistent_data(all_tool_data:Dictionary):
+	for path in all_tool_data.keys():
+		var tool_data = all_tool_data.get(path)
+		if tool_data == null: continue
+		var tool_ins_array = tool_data.get(path, [])
+		var viewport_count = 0
+		for tool in tool_ins_array:
+			var tool_vp_data = tool_data.get(viewport_count, {})
+			tool.set_persistent_data(tool_vp_data)
+			viewport_count += 1
+
 
 class Keys:
 	const TERRAIN_3D_PLUGIN_NAME = "terrain_3d"
 	const TERRAIN_3D = "Terrain3D"
 	
 	const STATE_TERRAIN_3D = &"plugin.keys.state_terrain_3d"
+	const STATE_GUI = &"plugin.keys.state_gui"
+
+class EditorSet:
+	const GRID_FILL_COLOR = &"plugin/ray_tool/grid_fill_color"
+	const GRID_LINE_COLOR = &"plugin/ray_tool/grid_line_color"
+	
+	const GRID_FILL_COLOR_PROP = &"grid_fill_color"
+	const GRID_LINE_COLOR_PROP = &"grid_line_color"
+
+class Settings extends EditorRaycast3D.Raycast.Settings:
+	const ROTATION_STEP = &"plugin.settings.rotation_step"
+	const SCALE_STEP = &"plugin.settings.scale_step"
+	
+	
+	const GRID_SHOW = &"plugin.settings.grid_show"
+	const GRID_LINE_THICKNESS = &"plugin.settings.grid_line_thickness"
+	const GRID_VISIBLE_SIZE = &"plugin.settings.grid_visible_size"
+	
+	const CURRENT_ASSET_RAND = &"plugin.settings.current_asset_rand"

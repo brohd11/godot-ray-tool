@@ -77,6 +77,11 @@ func get_state() -> Dictionary:
 func set_state(_state:Dictionary):
 	return
 
+func get_persistent_data():
+	return
+
+func set_persistent_data(data:Dictionary):
+	pass
 
 func refresh_cursor():
 	EditorRaycast3D.get_last_raycast_refreshed()

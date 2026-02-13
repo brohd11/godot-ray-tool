@@ -4,7 +4,8 @@ const Gui = preload("res://addons/ray_tool/src/gui/rt_gui.gd")
 const ToolBelt = preload("res://addons/ray_tool/src/gui/tool_belt.gd")
 const UtilsLocal = preload("res://addons/ray_tool/src/util/utils_local.gd")
 
-const GRID_MATERIAL = preload("res://addons/ray_tool/src/util/grid.gdshader")
+const GRID_PLANE_MATERIAL = preload("res://addons/ray_tool/src/util/grid.gdshader")
+const GRID_TERRAIN_MATERIAL = preload("res://addons/ray_tool/src/util/grid_terrain.gdshader")
 const CURSOR_TEXTURE = preload("res://addons/ray_tool/src/util/cursor.tres")
 
 
