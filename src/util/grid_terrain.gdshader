@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
+render_mode unshaded, cull_front, depth_test_disabled;
 
 // --- Uniforms from your existing setup ---
 uniform vec4 fill_color : source_color = vec4(0.0, 1.0, 0.0, 0.1);

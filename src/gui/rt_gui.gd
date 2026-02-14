@@ -1,6 +1,7 @@
 extends VBoxContainer
 
-const FSItemList = preload("res://addons/addon_lib/brohd/alib_editor/ui/item_list/fs_list.gd")
+
+const FileSystemItemList = ALibEditor.UIHelpers.FileSystemItemList
 const EditorRaycast3D = ALibEditor.Singletons.EditorRaycast3D
 
 const RaycastMode = EditorRaycast3D.Raycast.RaycastMode
@@ -16,6 +17,7 @@ const VectorContainer = RTClasses.VectorContainer
 const Vector3Container = RTClasses.Vector3Container
 const LineSlider = RTClasses.LineSlider
 const FoldContainer = RTClasses.FoldContainer
+const SetNodeContainer = RTClasses.SetNodeContainer
 
 enum PlaceMode{
 	FREE,
@@ -51,6 +53,9 @@ var raycast_container:FoldContainer
 var raycast_option:OptionButton
 var align_to_normal_check:CheckBox
 
+var cursor_container:FoldContainer
+var cursor_size_slider:LineSlider
+
 var grid_container:FoldContainer
 var grid_show_check:CheckBox
 var grid_snap_check:CheckBox
@@ -67,6 +72,7 @@ var offset_step_slider:LineSlider
 
 var terrain_3D_container:FoldContainer
 var terrain_3D_name_label:Label
+var terrain_3D_node_set:SetNodeContainer
 var snap_to_terrain_height_check:CheckBox
 var use_all_collision_shapes_check:CheckBox
 
@@ -88,7 +94,7 @@ var rand_pos_enable_button:Button
 
 var current_assets_container:FoldContainer
 var current_asset_sel_rand_check:CheckBox
-var current_asset_item_list:FSItemList
+var current_asset_item_list:FileSystemItemList
 
 
 
@@ -143,6 +149,8 @@ func _ready() -> void:
 	rt_instance = RayTool.instance
 	rt_instance.gui_instance = self
 	
+	terrain_3D_node_set.node_set.connect(rt_instance.set_terrain_3D_node)
+	
 	settings_helper = ALibRuntime.Settings.SettingHelperSingleton.get_file_helper(RayTool.CONFIG_PATH)
 	settings_helper.convert_str_to_var = true
 	settings_helper.set_save_to_file_on_change(false)
@@ -151,8 +159,6 @@ func _ready() -> void:
 	_on_settings_changed()
 	
 	change_mode(_get_setting(Settings.RAYCAST_MODE, RaycastMode.FREE))
-	
-	
 	
 	dock_button.hide.call_deferred()
 	read_plugin_vars.call_deferred()
@@ -190,6 +196,8 @@ func _on_settings_changed():
 	
 	rotation_step_slider.set_value_no_signal(_get_setting(Settings.ROTATION_STEP, 15))
 	scale_step_slider.set_value_no_signal(_get_setting(Settings.SCALE_STEP, 0.1))
+	
+	cursor_size_slider.set_value_no_signal(_get_setting(Settings.CURSOR_SIZE, 0.5))
 	
 	grid_show_check.set_pressed_no_signal(_get_setting(Settings.GRID_SHOW, true))
 	grid_snap_check.set_pressed_no_signal(_get_setting(Settings.GRID_SNAP, false))
@@ -260,6 +268,9 @@ func _toggle_tool_gui_elements():
 		if overlay_array != null:
 			for overlay in overlay_array:
 				overlay.visible = show_gui
+	
+	if rt_instance.current_tool_uses_cursor():
+		pass
 
 
 func _on_enable_button_toggled(state:bool):
@@ -269,6 +280,8 @@ func _on_set_terrain_3D_pressed():
 	rt_instance.set_terrain_3D_node()
 
 func set_terrain_3D_node(node:Node):
+	terrain_3D_node_set.set_node(node)
+	return
 	if not is_instance_valid(node):
 		terrain_3D_name_label.text = "Null"
 		return
@@ -355,6 +368,9 @@ func _on_plane_offset_changed(new_value:float):
 func _on_plane_offset_step_changed(new_val:float):
 	_set_setting(Settings.PLANE_OFFSET_STEP, new_val)
 
+func _on_cursor_size_changed(new_val:float):
+	_set_setting(Settings.CURSOR_SIZE, new_val)
+
 func _on_grid_size_changed(new_val:float):
 	_set_setting(Settings.GRID_SIZE, new_val)
 
@@ -385,6 +401,12 @@ func send_current_assets(assets:PackedStringArray):
 	for path in assets:
 		current_asset_item_list.add_fs_item(path)
 
+func set_current_asset(path:String):
+	current_asset_item_list.select_paths([path])
+
+func _on_current_asset_item_list_selected():
+	var paths = current_asset_item_list.get_selected_paths()
+	rt_instance.select_asset(paths[0])
 
 
 func _get_fold_containers():
@@ -604,22 +626,29 @@ func _build_nodes():
 	terrain_3D_container.set_icon(_get_terrain_icon(true))
 	scroll_vbox.add_child(terrain_3D_container)
 	
-	var terrain_3D_hbox = HBoxContainer.new()
-	terrain_3D_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var terrain_3d_button = PluginButton.new(_get_terrain_icon(), _on_set_terrain_3D_pressed).get_button()
-	terrain_3D_hbox.add_child(terrain_3d_button)
-	terrain_3d_button.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	terrain_3d_button.text = ""
-	if terrain_3d_button.icon == null:
-		terrain_3d_button.text = "Set Terrain 3D"
+	#var terrain_3D_hbox = HBoxContainer.new()
+	#terrain_3D_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	#var terrain_3d_button = PluginButton.new(_get_terrain_icon(), _on_set_terrain_3D_pressed).get_button()
+	#terrain_3D_hbox.add_child(terrain_3d_button)
+	#terrain_3d_button.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	#terrain_3d_button.text = ""
+	#if terrain_3d_button.icon == null:
+		#terrain_3d_button.text = "Set Terrain 3D"
+	#
+	#terrain_3D_name_label = Label.new()
+	#terrain_3D_hbox.add_child(terrain_3D_name_label)
+	#terrain_3D_name_label.text = "Set Terrain 3D Node"
+	#terrain_3D_name_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	#terrain_3D_name_label.add_theme_stylebox_override("normal", label_sb)
+	#terrain_3D_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	#terrain_3D_container.add_content(terrain_3D_hbox)
 	
-	terrain_3D_name_label = Label.new()
-	terrain_3D_hbox.add_child(terrain_3D_name_label)
-	terrain_3D_name_label.text = "Set Terrain 3D Node"
-	terrain_3D_name_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	terrain_3D_name_label.add_theme_stylebox_override("normal", label_sb)
-	terrain_3D_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	terrain_3D_container.add_content(terrain_3D_hbox)
+	terrain_3D_node_set = SetNodeContainer.new()
+	terrain_3D_node_set.icon = _get_terrain_icon()
+	terrain_3D_node_set.node_type = UtilsLocal.Keys.TERRAIN_3D
+	terrain_3D_container.add_content(terrain_3D_node_set)
+	
+	
 	
 	snap_to_terrain_height_check = CheckBox.new()
 	snap_to_terrain_height_check.text = "Snap to Terrain"
@@ -630,6 +659,24 @@ func _build_nodes():
 	use_all_collision_shapes_check.text = "Use All Collision Shapes"
 	use_all_collision_shapes_check.toggled.connect(func(state):_set_setting(Settings.TERRAIN_USE_ALL_COL, state))
 	terrain_3D_container.add_content(use_all_collision_shapes_check)
+	
+	
+	cursor_container = FoldContainer.new()
+	cursor_container.set_title("Cursor")
+	cursor_container.set_icon(_get_icon("GuiSliderGrabber"))
+	scroll_vbox.add_child(cursor_container)
+	
+	var cursor_size_slider_container_data = UtilsLocal.get_slider_container("Cursor Radius", _on_cursor_size_changed, 0.5)
+	cursor_size_slider = cursor_size_slider_container_data.get(UtilsLocal.Keys.SLIDER)
+	cursor_size_slider.step = 0.05
+	cursor_size_slider.show_slider = false
+	cursor_size_slider.min_value = 0.05
+	cursor_size_slider.max_value = 16
+	cursor_size_slider.allow_greater = true
+	cursor_size_slider.allow_lesser = false
+	cursor_size_slider.suffix = "m"
+	cursor_container.add_content(cursor_size_slider_container_data.get(UtilsLocal.Keys.ROOT))
+	
 	
 	
 	grid_container = FoldContainer.new()
@@ -786,15 +833,19 @@ func _build_nodes():
 	current_asset_sel_rand_check.toggled.connect(func(tog):_set_setting(Settings.CURRENT_ASSET_RAND, tog))
 	current_assets_container.add_content(current_asset_sel_rand_check)
 	
-	current_asset_item_list = FSItemList.new()
+	current_assets_container.add_content(HSeparator.new())
+	
+	current_asset_item_list = FileSystemItemList.new()
 	current_asset_item_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	current_asset_item_list.custom_minimum_size.y = 128
 	current_asset_item_list.fixed_column_width = 64
 	current_asset_item_list.max_columns = 0
 	current_asset_item_list.icon_mode = ItemList.ICON_MODE_TOP
 	current_asset_item_list.max_text_lines = 2
+	current_asset_item_list.left_clicked.connect(_on_current_asset_item_list_selected)
 	current_assets_container.add_content(current_asset_item_list)
 	
+	current_assets_container.set_folded(true)
 
 
 func _get_tools_options():

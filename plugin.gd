@@ -66,8 +66,13 @@ var grid_terrain_mesh:BoxMesh
 
 var grid_fill_color:Color = Color(0.192, 0.749, 0.957, 0.059)
 var grid_line_color:Color = Color(0.729, 0.557, 0.039, 0.349)
+var cursor_color:Color = Color(1,1,1,1)
 
-
+var cursor:MeshInstance3D
+var cursor_plane_mesh:Mesh
+var cursor_plane_mat:ShaderMaterial
+var cursor_terrain_mesh:Mesh
+var cursor_terrain_mat:ShaderMaterial
 
 
 
@@ -107,6 +112,7 @@ func _enter_tree() -> void:
 	settings_helper_editor = ALibEditor.Settings.SettingHelperEditor.new()
 	settings_helper_editor.subscribe_property(self, EditorSet.GRID_FILL_COLOR_PROP, EditorSet.GRID_FILL_COLOR)
 	settings_helper_editor.subscribe_property(self, EditorSet.GRID_LINE_COLOR_PROP, EditorSet.GRID_LINE_COLOR)
+	settings_helper_editor.subscribe_property(self, EditorSet.CURSOR_COLOR_PROP, EditorSet.CURSOR_COLOR)
 	settings_helper_editor.initialize()
 	
 	
@@ -122,6 +128,10 @@ func _enter_tree() -> void:
 	#EditorInterface.get_selection().selection_changed.connect(_on_editor_selection_changed, 1)
 	
 	_setup_grid_meshes()
+	_setup_cursor_meshes()
+	_set_guides_mesh_size()
+	_adjust_guide_shaders()
+	#_add_guides_to_tree()
 	
 	_on_settings_changed.call_deferred() #^ this is causing issues
 
@@ -171,7 +181,7 @@ func _update_gui():
 
 func _on_settings_changed():
 	if grid.is_inside_tree():
-		adjust_grid_position()
+		_adjust_grid_orientation()
 	EditorRaycast3D.set_raycast_settings(settings_helper.get_all_settings())
 
 
@@ -194,12 +204,14 @@ func set_signal_enabled(state:bool):
 
 
 func set_tool_enabled(state:bool):
+	tool_enabled = state
 	if not is_instance_valid(current_tool):
 		tool_enabled = false
 		_update_gui()
 		return
-	
-	tool_enabled = true
+	_set_tool_enabled(tool_enabled)
+
+func _set_tool_enabled(state:bool):
 	if state:
 		_set_tool_refs()
 		current_tool.set_as_current_tool()
@@ -207,7 +219,7 @@ func set_tool_enabled(state:bool):
 	else:
 		current_tool.enable(false)
 		current_tool.remove_cursor()
-	_set_grid_visible(state)
+	_set_guides_visible(state)
 	_update_gui()
 
 func set_current_tool(tool_ins_or_path):
@@ -218,7 +230,11 @@ func set_current_tool(tool_ins_or_path):
 	else:
 		printerr("Unsupported tool: %s" % tool_ins_or_path)
 	
-	_set_tool_refs()
+	if tool_enabled:
+		_set_tool_enabled(true)
+
+func current_tool_uses_cursor():
+	return is_instance_valid(current_tool) and current_tool.use_standard_cursor()
 
 func _set_tool_refs():
 	for tool in _registered_tools.values():
@@ -226,10 +242,13 @@ func _set_tool_refs():
 		tool.current_assets = current_assets
 
 
-func set_terrain_3D_node():
-	var node = UtilsLocal.get_single_sel_node()
+func set_terrain_3D_node(node=null):
+	if node == null:
+		node = UtilsLocal.get_single_sel_node()
 	if is_instance_valid(node):
 		_set_terrain_3D_node(node)
+
+
 
 func _set_terrain_3D_node(node:Node):
 	terrain_3D_node = node
@@ -289,6 +308,8 @@ func select_from_current_assets(index:=-1):
 func select_asset(path:String):
 	selected_asset = path
 	_set_tool_refs()
+	if is_instance_valid(gui_instance):
+		gui_instance.set_current_asset(selected_asset)
 	if selected_asset == "":
 		set_tool_enabled(false)
 		return
@@ -318,7 +339,7 @@ func _on_rt_event(event:RTEvent):
 	elif event == RTEvent.NEXT_ASSET:
 		select_from_current_assets()
 	
-	adjust_grid_position()
+	_adjust_grid_orientation()
 	if is_instance_valid(current_tool):
 		current_tool.refresh_cursor.call_deferred()
 
@@ -357,25 +378,49 @@ func adjust_plane_offset(increase:bool):
 
 func _on_tool_cursor_drawn(raycast_data:Dictionary):
 	var position = raycast_data.get(EditorRaycast3D.Raycast.POSITION) as Vector3
-	_set_grid_position(position)
+	_set_guides_position(position)
 
-func _set_grid_visible(visible: bool) -> void:
+
+func _set_guides_visible(visible: bool) -> void:
+	_add_guides_to_tree()
 	var show_grid = _get_setting(Settings.GRID_SHOW, true)
 	var ray_mode = _get_setting(Settings.RAYCAST_MODE, RaycastMode.FREE) as RaycastMode
-	if ray_mode == RaycastMode.TERRAIN_3D:
-		show_grid = show_grid and EditorInterface.is_plugin_enabled(Keys.TERRAIN_3D_PLUGIN_NAME)
 	
-	if show_grid and (ray_mode == RaycastMode.PLANE or ray_mode == RaycastMode.TERRAIN_3D):
-		if ray_mode == RaycastMode.PLANE:
-			grid.mesh = grid_plane_mesh
-		elif ray_mode == RaycastMode.TERRAIN_3D:
-			grid.mesh = grid_terrain_mesh
-			_set_terrain_grid_mesh_size()
-		_adjust_grid_shader()
-		grid.visible = visible
-	else:
-		grid.visible = false
+	if ray_mode == RaycastMode.PLANE:
+		grid.mesh = grid_plane_mesh
+		cursor.mesh = cursor_plane_mesh
+	elif ray_mode == RaycastMode.TERRAIN_3D:
+		grid.mesh = grid_terrain_mesh
+		cursor.mesh = cursor_terrain_mesh
+		show_grid = show_grid and EditorInterface.is_plugin_enabled(Keys.TERRAIN_3D_PLUGIN_NAME)
+	elif ray_mode == RaycastMode.FREE:
+		show_grid = false
+	
+	grid.visible = visible and show_grid
+	cursor.visible = visible and current_tool_uses_cursor()
+	
+	if visible:
+		_adjust_grid_orientation()
+		_adjust_guide_shaders()
+		_set_guides_mesh_size()
 
+
+func _setup_cursor_meshes():
+	cursor = MeshInstance3D.new()
+	
+	cursor_plane_mesh = PlaneMesh.new()
+	cursor_plane_mesh.size = Vector2(64, 64)
+	cursor_plane_mat = ShaderMaterial.new()
+	cursor_plane_mat.shader = RTClasses.Shaders.CURSOR_PLANE
+	cursor_plane_mesh.material = cursor_plane_mat
+	
+	cursor_terrain_mesh = BoxMesh.new()
+	cursor_terrain_mat = ShaderMaterial.new()
+	cursor_terrain_mat.shader = RTClasses.Shaders.CURSOR_TERRAIN
+	cursor_terrain_mesh.material = cursor_terrain_mat
+	
+	cursor.mesh = cursor_plane_mesh
+	cursor.hide()
 
 func _setup_grid_meshes() -> void:
 	grid = MeshInstance3D.new()
@@ -383,51 +428,69 @@ func _setup_grid_meshes() -> void:
 	grid_plane_mesh = PlaneMesh.new()
 	grid_plane_mesh.size = Vector2(64, 64)
 	grid_plane_mat = ShaderMaterial.new()
-	grid_plane_mat.shader = RTClasses.GRID_PLANE_MATERIAL
+	grid_plane_mat.shader = RTClasses.Shaders.GRID_PLANE
 	grid_plane_mesh.material = grid_plane_mat
 	
 	grid_terrain_mesh = BoxMesh.new()
 	grid_terrain_mat = ShaderMaterial.new()
-	grid_terrain_mat.shader = RTClasses.GRID_TERRAIN_MATERIAL
+	grid_terrain_mat.shader = RTClasses.Shaders.GRID_TERRAIN
 	grid_terrain_mesh.material = grid_terrain_mat
-	_set_terrain_grid_mesh_size()
 	
+	grid.mesh = grid_plane_mesh
 	grid.hide()
-	_adjust_grid_shader()
-	_add_grid_to_tree()
+	
 
 
-func _set_terrain_grid_mesh_size():
+func _set_guides_mesh_size():
+	var final_height = 64
 	if is_instance_valid(terrain_3D_node):
 		terrain_3D_node.data.calc_height_range(true) #^ this may need to be cached, need to profile
 		var height_range = terrain_3D_node.data.get_height_range()
 		var clamped_height = max(10, height_range.y - height_range.x)
-		grid.mesh.size = Vector3(64, clamped_height, 64)
-	else:
-		grid.mesh.size = Vector3(64, 64, 64)
+		final_height = clamped_height * 1.5
+	
+	
+	var grid_vis_size = _get_setting(Settings.GRID_VISIBLE_SIZE, 16)
+	grid_vis_size *= 2
+	if is_instance_valid(grid):
+		if grid.mesh is BoxMesh:
+			grid.mesh.size = Vector3(grid_vis_size, final_height, grid_vis_size)
+		elif grid.mesh is PlaneMesh:
+			grid.mesh.size = Vector2(grid_vis_size, grid_vis_size)
+	
+	var cursor_rad = _get_setting(Settings.CURSOR_SIZE, 0.5)
+	cursor_rad *= 2
+	if is_instance_valid(cursor):
+		if cursor.mesh is BoxMesh:
+			cursor.mesh.size = Vector3(cursor_rad, final_height, cursor_rad)
+		elif cursor.mesh is PlaneMesh:
+			cursor.mesh.size = Vector2(cursor_rad, cursor_rad)
 	
 
-func _add_grid_to_tree():
-	if not is_instance_valid(grid):
-		print("FREED MESH")
-		#setup_grid_mesh() # need to track visibilty or better handle a scene closing
-		return
-	_remove_grid_from_tree()
+func _add_guides_to_tree():
 	var scene_root = EditorInterface.get_edited_scene_root()
-	if is_instance_valid(scene_root):
-		scene_root.add_child(grid)
-
-func _remove_grid_from_tree():
-	if not is_instance_valid(grid):
+	if not is_instance_valid(scene_root):
 		return
-	if grid.get_parent() != null:
-		grid.get_parent().remove_child(grid)
+	_remove_guides_from_tree()
+	if is_instance_valid(grid):
+		scene_root.add_child(grid)
+	if is_instance_valid(cursor):
+		scene_root.add_child(cursor)
 
-func adjust_grid_position():
+func _remove_guides_from_tree():
+	if is_instance_valid(grid):
+		if grid.get_parent() != null:
+			grid.get_parent().remove_child(grid)
+	if is_instance_valid(cursor):
+		if cursor.get_parent() != null:
+			cursor.get_parent().remove_child(cursor)
+
+func _adjust_grid_orientation():
 	var ray_mode = _get_setting(Settings.RAYCAST_MODE, RaycastMode.FREE) as RaycastMode
 	if ray_mode == RaycastMode.TERRAIN_3D:
 		grid.global_rotation = Vector3.ZERO #^ set to up in terrain 3d mode
-		_adjust_grid_shader()
+		cursor.global_rotation = Vector3.ZERO
+		_adjust_guide_shaders()
 		return
 		
 	var plane_orientation = _get_setting(Settings.PLANE_DIRECTION, Vector3.UP) as Vector3
@@ -439,30 +502,47 @@ func adjust_grid_position():
 	
 	plane_orientation = plane_orientation * (1 / plane_orientation.length())
 	
-	_set_grid_position(plane_orientation * plane_offset)
+	_set_guides_position(plane_orientation * plane_offset)
 	if plane_orientation.is_equal_approx(Vector3.UP):
-		grid.global_rotation = Vector3.ZERO
+		var val = Vector3.ZERO
+		grid.global_rotation = val
+		cursor.global_rotation = val
 	elif plane_orientation.is_equal_approx(Vector3.DOWN):
-		grid.global_rotation_degrees = Vector3(180, 0, 0)
+		var val = Vector3(180, 0, 0)
+		grid.global_rotation_degrees = val
+		cursor.global_rotation_degrees = val
 	else:
 		var q = Quaternion(Vector3.UP, plane_orientation)
-		grid.global_transform.basis = Basis(q)
+		var val = Basis(q)
+		grid.global_transform.basis = val
+		cursor.global_transform.basis = val
 	
-	_adjust_grid_shader()
+	_adjust_guide_shaders()
 
-func _set_grid_position(position:Vector3):
+func _set_guides_position(position:Vector3):
 	if is_zero_approx(position.y):
 		position.y = 0.02
-	grid.position = position
+	if is_instance_valid(grid):
+		grid.position = position
+	if is_instance_valid(cursor):
+		#var transform = EditorRaycast3D.get_transformed_raycast_result()
+		#cursor.position = transform.origin
+		cursor.position = position
 
 
-func _adjust_grid_shader(_position=null):
+func _adjust_guide_shaders(_position=null):
 	for mat in [grid_plane_mat, grid_terrain_mat]:
 		mat.set_shader_parameter("line_color", grid_line_color)
 		mat.set_shader_parameter("fill_color", grid_fill_color)
 		mat.set_shader_parameter("grid_size", _get_setting(Settings.GRID_SIZE, 1))
 		mat.set_shader_parameter("line_thickness", _get_setting(Settings.GRID_LINE_THICKNESS, 0.02))
 		mat.set_shader_parameter("projection_range", _get_setting(Settings.GRID_VISIBLE_SIZE, 16))
+	
+	for mat in [cursor_plane_mat, cursor_terrain_mat]:
+		mat.set_shader_parameter("cursor_color", cursor_color)
+		mat.set_shader_parameter("radius", _get_setting(Settings.CURSOR_SIZE, 0.5))
+		
+
 
 
 
@@ -473,10 +553,10 @@ func _on_scene_changed(scene_root) -> void:
 	for tool in _registered_tools.values():
 		tool.scene_changed(scene_root)
 	
-	_add_grid_to_tree.call_deferred()
+	_add_guides_to_tree.call_deferred()
 
 func _on_scene_closed(_scene_path) -> void:
-	_remove_grid_from_tree()
+	_remove_guides_from_tree()
 
 
 func _set_state(state: Dictionary) -> void:
@@ -489,7 +569,7 @@ func _set_state(state: Dictionary) -> void:
 	if gui_state != null and is_instance_valid(gui_instance):
 		gui_instance.set_state(gui_state)
 	
-	print("SET STATE: ", state)
+	#print("SET STATE: ", state)
 
 func _get_state():
 	var state = {}
@@ -504,7 +584,7 @@ func _get_state():
 	if is_instance_valid(gui_instance):
 		state[Keys.STATE_GUI] = gui_instance.get_state()
 	
-	print("GET STATE ", state)
+	#print("GET STATE ", state)
 	return state
 
 
@@ -552,11 +632,15 @@ class EditorSet:
 	
 	const GRID_FILL_COLOR_PROP = &"grid_fill_color"
 	const GRID_LINE_COLOR_PROP = &"grid_line_color"
+	
+	const CURSOR_COLOR = &"plugin/ray_tool/cursor_color"
+	const CURSOR_COLOR_PROP = &"cursor_color"
 
 class Settings extends EditorRaycast3D.Raycast.Settings:
 	const ROTATION_STEP = &"plugin.settings.rotation_step"
 	const SCALE_STEP = &"plugin.settings.scale_step"
 	
+	const CURSOR_SIZE = &"plugin.settings.cursor_size"
 	
 	const GRID_SHOW = &"plugin.settings.grid_show"
 	const GRID_LINE_THICKNESS = &"plugin.settings.grid_line_thickness"

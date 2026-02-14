@@ -9,8 +9,8 @@ const FoldContainer = RTClasses.FoldContainer
 const PluginButton = RTClasses.PluginButton
 const VectorContainer = RTClasses.VectorContainer
 const Vector3Container = RTClasses.Vector3Container
+const SetNodeContainer = RTClasses.SetNodeContainer
 
-#const Settings = EditorRaycast3D.Raycast.Settings
 const RTEvent = RayTool.RTEvent
 
 var asset_preview_cursor:= false
@@ -25,7 +25,7 @@ var _settings:Dictionary
 signal rt_event(event:RTEvent)
 signal cursor_draw(raycast:Dictionary)
 
-
+## do not overide this function, instead use '_init_callback'
 func _init() -> void:
 	_ssp_register()
 	_init_callback()
@@ -42,6 +42,9 @@ func _ssp_register():
 
 func _init_callback():
 	pass
+
+func use_standard_cursor():
+	return true
 
 
 func get_tool_name():
@@ -92,8 +95,15 @@ func draw_cursor():
 	if last_raycast_result == null:
 		remove_cursor()
 		return
+	if asset_preview_cursor:
+		_draw_asset_preview_cursor()
+	else:
+		_draw_custom_cursor()
 	
-	_change_cursor_instance(_get_selected_asset())
+	cursor_draw.emit(last_raycast_result)
+
+func _draw_asset_preview_cursor():
+	_change_asset_preview_instance(_get_selected_asset())
 	var final_transform = _get_raycast_transform(false)
 	cursor_instance.transform = final_transform
 	var scene_root = EditorInterface.get_edited_scene_root()
@@ -102,8 +112,9 @@ func draw_cursor():
 			scene_root.add_child(cursor_instance)
 		else:
 			cursor_instance.reparent(scene_root)
-	
-	cursor_draw.emit(last_raycast_result)
+
+func _draw_custom_cursor():
+	pass
 
 func remove_cursor(free_instance:=false):
 	if not is_instance_valid(cursor_instance):
@@ -113,14 +124,14 @@ func remove_cursor(free_instance:=false):
 	if free_instance:
 		cursor_instance.queue_free()
 
-func _change_cursor_instance(new_scene_path:String):
+func _change_asset_preview_instance(new_scene_path:String):
 	if asset_preview_cursor:
 		if is_instance_valid(cursor_instance):
 			if ALibRuntime.Utils.UResource.get_object_file_path(cursor_instance) == new_scene_path:
 				return
 			cursor_instance.queue_free()
 		
-		_instance_cursor()
+		cursor_instance = UtilsLocal.instance_file(_get_selected_asset())
 		var preview_material = UtilsLocal.get_preview_material()
 		var meshes = ALibRuntime.Utils.UNode.get_all_nodes_of_type(cursor_instance, MeshInstance3D)
 		for m:MeshInstance3D in meshes:
@@ -130,22 +141,6 @@ func _change_cursor_instance(new_scene_path:String):
 		for c:CollisionShape3D in colliders:
 			c.disabled = true
 			c.hide()
-	else:
-		if is_instance_valid(cursor_instance):
-			#return
-			cursor_instance.queue_free()
-		_instance_cursor()
-
-func _instance_cursor():
-	if asset_preview_cursor:
-		cursor_instance = UtilsLocal.instance_file(_get_selected_asset())
-	else:
-		cursor_instance = Decal.new()
-		var texture = RTClasses.CURSOR_TEXTURE
-		cursor_instance.texture_albedo = texture
-		cursor_instance = cursor_instance as Decal
-		
-
 
 
 func handle_key_input(event:InputEvent) -> EventType:
@@ -180,7 +175,7 @@ func intercept_handled_event(event_type:EventType, event:InputEvent, _viewport:V
 	elif event_type == EventType.CUSTOM:
 		if not event is InputEventKey:
 			return
-		print("CUSTOM: ", event.as_text_keycode())
+		#print("CUSTOM: ", event.as_text_keycode())
 		var event_as_text = event.as_text_keycode()
 		if event_as_text == RTKeys.E:
 			rt_event.emit(RTEvent.ROTATION_LEFT)

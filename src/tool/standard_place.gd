@@ -1,10 +1,9 @@
 @tool
 extends RayToolBase
 
-var scene_target:Node
+var scene_target_container:SetNodeContainer
 
-var scene_target_button:Button
-var scene_target_label:Label
+var scene_target:Node
 
 func _init_callback():
 	asset_preview_cursor = true
@@ -16,48 +15,27 @@ func get_gui_elements():
 	var container = FoldContainer.new()
 	container.set_title("Standard Place")
 	container.set_icon(EditorInterface.get_editor_theme().get_icon("ToolSelect", "EditorIcons"))
-	var hbox = HBoxContainer.new()
-	scene_target_button = PluginButton.new("Node", _on_set_scene_target_pressed, "Set scene target for placement.").get_button()
-	hbox.add_child(scene_target_button)
-	scene_target_label = Label.new()
+	
+	scene_target_container = SetNodeContainer.new()
+	scene_target_container.node_set.connect(_on_scene_target_set)
+	scene_target_container.set_current_node_icon = true
+	container.add_content(scene_target_container)
+	
 	if is_instance_valid(scene_target):
-		_set_scene_target_node(scene_target)
-	else:
-		scene_target_label.text = "Set Scene Target"
-	scene_target_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	scene_target_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hbox.add_child(scene_target_label)
-	container.add_content(hbox)
+		scene_target_container.set_node.call_deferred(scene_target)
+	
 	return [container]
 
-func _on_set_scene_target_pressed():
-	var sel_node = UtilsLocal.get_single_sel_node()
-	_set_scene_target_node(sel_node)
-
-
-func _set_scene_target_node(node):
-	scene_target = node
-	_reset_label()
-	var node_path = UtilsLocal.get_scene_node_path(node)
-	if is_instance_valid(node) and not node_path.is_empty():
-		scene_target_label.text = node.name
-		scene_target_label.tooltip_text = node_path
-		var node_class = node.get_class()
-		if EditorInterface.get_editor_theme().has_icon(node_class, "EditorIcons"):
-			scene_target_button.icon = EditorInterface.get_editor_theme().get_icon(node_class, "EditorIcons")
-		else:
-			scene_target_button.icon = EditorInterface.get_editor_theme().get_icon("Node", "EditorIcons")
-
-func _check_current_node_path():
-	return UtilsLocal.scene_has_node_path(scene_target_label.tooltip_text)
-
-func _reset_label():
-	scene_target_label.text = "null"
-	scene_target_label.tooltip_text = "No node set."
-	scene_target_button.icon = EditorInterface.get_editor_theme().get_icon("Node", "EditorIcons")
 
 func get_overlay():
 	return RTClasses.ToolBelt
+
+func use_standard_cursor():
+	return false
+
+func _on_scene_target_set(node):
+	print("NODE ", node)
+	scene_target = node
 
 
 func get_state() -> Dictionary:
@@ -73,11 +51,13 @@ func set_state(state:Dictionary):
 	if not node_path.is_empty():
 		var node = UtilsLocal.get_node_by_path(node_path)
 		if is_instance_valid(node):
-			_set_scene_target_node.call_deferred(node)
+			scene_target = node
+			scene_target_container.set_node.call_deferred(node)
 
 func scene_changed(_new_root):
-	if not _check_current_node_path():
-		_reset_label()
+	if not scene_target_container.scene_has_current_node_path():
+		scene_target_container.reset()
+
 
 func _on_lmb_pressed():
 	if not _scene_target_valid(): return
@@ -115,7 +95,7 @@ func place_node(file_path: String, transform: Transform3D) -> void:
 		instance.global_transform = transform
 
 
-func erase_node(viewport:Viewport) -> void:
+func erase_node(_viewport:Viewport) -> void:
 	var node_to_delete = _visual_instance_raycast(cursor_instance, [scene_target])
 	if is_instance_valid(node_to_delete):
 		var scene_root = EditorInterface.get_edited_scene_root()
@@ -130,7 +110,7 @@ func erase_node(viewport:Viewport) -> void:
 
 func _scene_target_valid() -> bool:
 	if not is_instance_valid(scene_target):
-		print("Scene target not set. Must set first.")
+		printerr("Scene target not set. Must set first.")
 		return false
 	return true
 
