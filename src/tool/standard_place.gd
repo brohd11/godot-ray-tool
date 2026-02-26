@@ -55,6 +55,7 @@ func set_state(state:Dictionary):
 			scene_target_container.set_node.call_deferred(node)
 
 func scene_changed(_new_root):
+	if not is_instance_valid(scene_target_container): return
 	if not scene_target_container.scene_has_current_node_path():
 		scene_target_container.reset()
 
