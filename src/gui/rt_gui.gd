@@ -905,7 +905,7 @@ static func _get_terrain_icon(white:=false):
 	if FileAccess.file_exists(icon_path):
 		var texture = load(icon_path)
 		if white:
-			texture = ALibRuntime.Utils.UResource.get_modulated_icon(texture)
+			texture = ALibRuntime.Utils.UTexture.get_modulated_icon(texture)
 		return texture
 
 
