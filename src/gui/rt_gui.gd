@@ -2,7 +2,7 @@ extends VBoxContainer
 
 
 const FileSystemItemList = ALibEditor.UIHelpers.FileSystemItemList
-const EditorRaycast3D = ALibEditor.Singletons.EditorRaycast3D
+const EditorRaycast3D = ALibEditor.Singleton.EditorRaycast3D
 
 const RaycastMode = EditorRaycast3D.Raycast.RaycastMode
 
@@ -489,7 +489,7 @@ func _build_nodes():
 	if is_instance_valid(enable_button):
 		return
 	
-	var editor_icons = ALibEditor.Singletons.EditorIcons
+	var editor_icons = ALibEditor.Singleton.EditorIcons
 	
 	#_create_viewport_guis()
 	

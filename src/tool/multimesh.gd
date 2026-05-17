@@ -1,5 +1,7 @@
 extends RayToolBase
 
+const EditorIcons = ALibEditor.Singleton.EditorIcons
+
 var mm_container:FoldContainer
 var mm_set_node_container:SetNodeContainer
 var mm_node:MultiMeshInstance3D
@@ -13,7 +15,7 @@ func get_tool_name():
 	return "MultiMesh"
 
 func get_tool_icon():
-	return ALibEditor.Singletons.EditorIcons.get_icon_white("MultiMeshInstance3D")
+	return EditorIcons.get_icon_white("MultiMeshInstance3D")
 
 func get_gui_elements():
 	mm_container = FoldContainer.new()
