@@ -30,7 +30,7 @@ var dock_button:Button
 
 
 
-var settings_helper:ALibRuntime.Settings.SettingHelperJson
+var settings_helper:SettingHelper.Json
 
 var rt_instance:RayTool
 
@@ -151,7 +151,7 @@ func _ready() -> void:
 	
 	terrain_3D_node_set.node_set.connect(rt_instance.set_terrain_3D_node)
 	
-	settings_helper = ALibRuntime.Settings.SettingHelperSingleton.get_file_helper(RayTool.CONFIG_PATH)
+	settings_helper = SettingHelper.Singleton.get_file_helper(RayTool.CONFIG_PATH)
 	settings_helper.convert_str_to_var = true
 	settings_helper.set_save_to_file_on_change(false)
 	settings_helper.settings_changed.connect(_on_settings_changed, 1)

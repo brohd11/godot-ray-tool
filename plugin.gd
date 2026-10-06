@@ -37,9 +37,9 @@ static var instance:RTClasses.RayTool
 var _registered_tools:= {}
 
 var dm_instance:DockManager.InstanceManager
-var settings_helper:ALibRuntime.Settings.SettingHelperJson
+var settings_helper:SettingHelper.Json
 
-var settings_helper_editor:ALibEditor.Settings.SettingHelperEditor
+var settings_helper_editor:SettingHelper.Editor
 
 var signal_enabled:bool = false
 var tool_enabled:bool = false
@@ -104,12 +104,12 @@ func _enter_tree() -> void:
 	
 	add_tool_menu_item(_get_plugin_name(), _instance_gui)
 	
-	settings_helper = ALibRuntime.Settings.SettingHelperSingleton.get_file_helper(CONFIG_PATH)
+	settings_helper = SettingHelper.Singleton.get_file_helper(CONFIG_PATH)
 	settings_helper.convert_str_to_var = true
 	settings_helper.set_save_to_file_on_change(false)
 	settings_helper.settings_changed.connect(_on_settings_changed, 1)
 	
-	settings_helper_editor = ALibEditor.Settings.SettingHelperEditor.new()
+	settings_helper_editor = SettingHelper.Editor.new()
 	settings_helper_editor.subscribe_property(self, EditorSet.GRID_FILL_COLOR_PROP, EditorSet.GRID_FILL_COLOR)
 	settings_helper_editor.subscribe_property(self, EditorSet.GRID_LINE_COLOR_PROP, EditorSet.GRID_LINE_COLOR)
 	settings_helper_editor.subscribe_property(self, EditorSet.CURSOR_COLOR_PROP, EditorSet.CURSOR_COLOR)
