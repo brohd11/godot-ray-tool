@@ -37,7 +37,7 @@ var rt_instance:RayTool
 var tool_gui_elements:={}
 var tool_overlays:={}
 
-var right_click_handler:ClickHandlers.RightClickHandler
+var right_click_handler:UtilR.Nodes.PopupMenus.Placer
 
 var enable_button:Button
 
@@ -290,7 +290,7 @@ func set_terrain_3D_node(node:Node):
 	terrain_3D_name_label.tooltip_text = path
 
 func _on_options_button_pressed():
-	var options = ClickHandlers.RightClickHandler.Options.new()
+	var options = UtilR.Nodes.PopupMenus.Placer.Options.new()
 	options.add_option("DockManager",dock_button.pressed.emit,["MakeFloating"])
 	right_click_handler.display_on_control(options, options_button)
 	pass
@@ -493,7 +493,7 @@ func _build_nodes():
 	
 	#_create_viewport_guis()
 	
-	right_click_handler = ClickHandlers.RightClickHandler.new()
+	right_click_handler = UtilR.Nodes.PopupMenus.Placer.new()
 	add_child(right_click_handler)
 	
 	var label_sb = EditorInterface.get_editor_theme().get_stylebox("panel", "ItemList").duplicate(true)

@@ -5,7 +5,7 @@ const CollectionContainer = preload("res://addons/_lib/brohd/collections/class/c
 
 const CollectionPanel = preload("res://addons/_lib/brohd/alib_editor/misc/collection/collection_panel.gd")
 
-var right_click_handler := ClickHandlers.RightClickHandler.new()
+var right_click_handler := UtilR.Nodes.PopupMenus.Placer.new()
 var collection_container = CollectionContainer.new()
 
 var tools_main_container:MarginContainer
@@ -51,7 +51,7 @@ func _on_left_click():
 	RayTool.instance.send_paths(collection_container.get_selected_paths())
 
 func _on_right_click():
-	var options = ClickHandlers.RightClickHandler.Options.new()
+	var options = UtilR.Nodes.PopupMenus.Placer.Options.new()
 	options.add_option("Remove Asset(s)", collection_container.remove_item.bind(collection_container.get_selected_indexes()), ["Clear"])
 	right_click_handler.display_popup(options)
 
