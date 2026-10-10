@@ -1,6 +1,6 @@
 extends RayToolBase
 
-const EditorIcons = ALibEditor.Singleton.EditorIcons
+const EditorIcons = RTClasses.EditorIcons
 
 var mm_container:FoldContainer
 var mm_set_node_container:SetNodeContainer

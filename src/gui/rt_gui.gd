@@ -18,6 +18,7 @@ const Vector3Container = RTClasses.Vector3Container
 const LineSlider = RTClasses.LineSlider
 const FoldContainer = RTClasses.FoldContainer
 const SetNodeContainer = RTClasses.SetNodeContainer
+const EditorIcons = RTClasses.EditorIcons
 
 enum PlaceMode{
 	FREE,
@@ -489,7 +490,7 @@ func _build_nodes():
 	if is_instance_valid(enable_button):
 		return
 	
-	var editor_icons = ALibEditor.Singleton.EditorIcons
+	var editor_icons = EditorIcons
 	
 	#_create_viewport_guis()
 	

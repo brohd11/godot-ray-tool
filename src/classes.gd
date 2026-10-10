@@ -11,6 +11,7 @@ const PluginButton = preload("uid://cwiqk1fttu0sy").PluginButton #! resolve ALib
 const VectorContainer = preload("uid://dmxa5afpv756t") #! resolve ALibRuntime.UICustom.VectorContainer
 const Vector3Container = VectorContainer.Vector3Container
 const SetNodeContainer = preload("uid://hadeagqc3elw") #! resolve ALibEditor.UIHelpers.SetNodeContainer
+const EditorIcons = preload("uid://viocyrti6wce") #! resolve PluginUI.EditorIcons
 
 class Shaders:
 	const CURSOR_PLANE = preload("res://addons/ray_tool/src/util/cursor_plane.gdshader")
