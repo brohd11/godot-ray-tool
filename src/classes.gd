@@ -7,11 +7,11 @@ const UtilsLocal = preload("res://addons/ray_tool/src/util/utils_local.gd")
 
 const LineSlider = preload("uid://dgkq7atn21a7j") #! resolve ALibRuntime.UICustom.LineSlider
 const FoldContainer = preload("uid://cired8e0beo1l") #! resolve ALibRuntime.UICustom.FoldContainer
-const PluginButton = preload("uid://cwiqk1fttu0sy").PluginButton #! resolve ALibEditor.UIHelpers.Buttons.PluginButton
+const PluginButton = preload("uid://redtm8tuamgm") #! resolve UIPlugin.PluginButton
 const VectorContainer = preload("uid://dmxa5afpv756t") #! resolve ALibRuntime.UICustom.VectorContainer
 const Vector3Container = VectorContainer.Vector3Container
-const SetNodeContainer = preload("uid://hadeagqc3elw") #! resolve ALibEditor.UIHelpers.SetNodeContainer
-const EditorIcons = preload("uid://viocyrti6wce") #! resolve PluginUI.EditorIcons
+const SetNodeContainer = preload("uid://bu0fnn4xu58hp") #! resolve UIPlugin.SetNodeContainer
+const EditorIcons = preload("uid://viocyrti6wce") #! resolve UIPlugin.EditorIcons
 
 class Shaders:
 	const CURSOR_PLANE = preload("res://addons/ray_tool/src/util/cursor_plane.gdshader")

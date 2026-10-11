@@ -1,7 +1,7 @@
 extends VBoxContainer
 
 
-const FileSystemItemList = ALibEditor.UIHelpers.FileSystemItemList
+const FileSystemItemList = UIPlugin.FileSystemItemListSimple
 const EditorRaycast3D = ALibEditor.Singleton.EditorRaycast3D
 
 const RaycastMode = EditorRaycast3D.Raycast.RaycastMode
