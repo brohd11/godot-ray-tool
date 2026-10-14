@@ -1,9 +1,9 @@
 @tool
 extends RTOverlay
 
-const CollectionContainer = preload("res://addons/_lib/brohd/collections/class/collection_container.gd")
+const CollectionContainer = preload("res://addons/_lib/brohd/src/collections/class/collection_container.gd")
 
-const CollectionPanel = preload("res://addons/_lib/brohd/alib_editor/misc/collection/collection_panel.gd")
+const CollectionPanel = preload("res://addons/_lib/brohd/src/alib_editor/misc/collection/collection_panel.gd")
 
 var right_click_handler := UtilR.Nodes.PopupMenus.Placer.new()
 var collection_container = CollectionContainer.new()

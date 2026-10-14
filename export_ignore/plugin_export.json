@@ -58,6 +58,6 @@
 		}
 	},
 	"plugin_folder": "RayTool{{version=ray_tool}}",
-	"post_script": "res://addons/ray_tool/export_ignore/pre_post_export.gd",
-	"pre_script": "res://addons/ray_tool/export_ignore/pre_post_export.gd"
+	"post_script": "",
+	"pre_script": ""
 }
