@@ -11,6 +11,8 @@ const UtilsLocal = RTClasses.UtilsLocal
 
 const CONFIG_PATH = "user://addons/ray_tool/config.json"
 
+const EditorGlobalSignals = preload("uid://0q57q1dlbmxy") #! resolve UtilE.EditorGlobalSignals
+
 const SEND_TO_RT_SIGNAL = &"rt_send_asset"
 const SEND_TO_RT_INTERNAL = &"rt_send_asset_internal"
 
