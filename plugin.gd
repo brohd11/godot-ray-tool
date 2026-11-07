@@ -165,7 +165,7 @@ func _register_tool(tool_instance:RefCounted, tool_path:String):
 	tool_instance.cursor_draw.connect(_on_tool_cursor_drawn)
 
 func _instance_gui():
-	var dock_manager = dm_instance.new_freeable_dock_manager(Gui.new(), DockManager.Slot.DOCK_SLOT_LEFT_BR)
+	var dock_manager = dm_instance.new_freeable_dock_manager(Gui.new(), EditorPlugin.DOCK_SLOT_LEFT_BR)
 	if not is_instance_valid(dock_manager):
 		return
 	dock_manager.allow_scene_reload = true
