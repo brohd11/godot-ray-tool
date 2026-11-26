@@ -1,7 +1,7 @@
 @tool
 extends RTOverlay
 
-const CollectionContainer = preload("res://addons/_lib/brohd/src/collections/class/collection_container.gd")
+const CollectionContainer = preload("uid://xet37p8u2gvo") #! resolve Collections.CollectionContainer
 
 const CollectionPanel = preload("res://addons/_lib/brohd/src/alib_editor/misc/collection/collection_panel.gd")
 
