@@ -91,16 +91,16 @@ func _init_callback():
 #func _change_cursor_instance(new_scene_path:String):
 	#return
 	#if is_instance_valid(cursor_instance):
-		#if ALibRuntime.Utils.UResource.get_object_file_path(cursor_instance) == new_scene_path:
+		#if UtilR.Objects.UObject.get_object_file_path(cursor_instance) == new_scene_path:
 			#return
 		#cursor_instance.queue_free()
 	#
 	#_instance_cursor()
 	#var preview_material = UtilsLocal.get_preview_material()
-	#var meshes = ALibRuntime.Utils.UNode.get_all_nodes_of_type(cursor_instance, MeshInstance3D)
+	#var meshes = UtilR.UNode.get_all_nodes_of_type(cursor_instance, MeshInstance3D)
 	#for m:MeshInstance3D in meshes:
 		#m.set_surface_override_material(0, preview_material)
-	#var colliders = ALibRuntime.Utils.UNode.get_all_nodes_of_type(cursor_instance, CollisionShape3D)
+	#var colliders = UtilR.UNode.get_all_nodes_of_type(cursor_instance, CollisionShape3D)
 	#for c:CollisionShape3D in colliders:
 		#c.disabled = true
 		#c.hide()

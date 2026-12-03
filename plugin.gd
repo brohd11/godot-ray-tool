@@ -1,8 +1,7 @@
 @tool
 extends EditorPlugin
 
-const UFile = ALibRuntime.Utils.UFile
-const EditorRaycast3D = ALibEditor.Singleton.EditorRaycast3D
+const EditorRaycast3D = preload("uid://lndh784iqe2c") #! resolve EditorRaycast.Singleton
 const RaycastMode = EditorRaycast3D.Raycast.RaycastMode
 
 const RTClasses = preload("res://addons/ray_tool/src/classes.gd")

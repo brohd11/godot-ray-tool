@@ -50,7 +50,7 @@ static func is_file_node3D(file_path:String):
 		if not file_path.ends_with(".tscn"):
 			return true #^ if not tscn, just send it
 		else:
-			var root = ALibRuntime.Utils.UResource.UPackedScene.ReadFile.get_root_type(file_path, true)
+			var root = UtilR.Resources.Read.Tscn.get_root_type(file_path, true)
 			if ClassDB.is_parent_class(root, "Node3D"):
 				return true
 			else:

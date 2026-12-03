@@ -3,7 +3,7 @@ extends RTOverlay
 
 const CollectionContainer = preload("uid://xet37p8u2gvo") #! resolve Collections.CollectionContainer
 
-const CollectionPanel = preload("res://addons/_lib/brohd/src/alib_editor/misc/collection/collection_panel.gd")
+const CollectionPanel = preload("uid://c87w1a3d745fa") #! resolve Collections.CollectionPanel
 
 var right_click_handler := UtilR.Nodes.PopupMenus.Placer.new()
 var collection_container = CollectionContainer.new()
@@ -98,7 +98,7 @@ func _build_nodes():
 	tools_main_container = MarginContainer.new()
 	add_child(tools_main_container)
 	tools_main_container.mouse_filter = Control.MOUSE_FILTER_STOP
-	ALibRuntime.NodeUtils.NUMarginContainer.set_margins(tools_main_container, 4)
+	UtilR.Nodes.Margin.set_margins(tools_main_container, 4)
 	
 	var tools_main_hbox = HBoxContainer.new()
 	tools_main_container.add_child(tools_main_hbox)

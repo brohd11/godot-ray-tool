@@ -2,7 +2,7 @@ extends VBoxContainer
 
 
 const FileSystemItemList = UIPlugin.FileSystemItemListSimple
-const EditorRaycast3D = ALibEditor.Singleton.EditorRaycast3D
+const EditorRaycast3D = preload("uid://lndh784iqe2c") #! resolve EditorRaycast.Singleton
 
 const RaycastMode = EditorRaycast3D.Raycast.RaycastMode
 
@@ -906,7 +906,7 @@ static func _get_terrain_icon(white:=false):
 	if FileAccess.file_exists(icon_path):
 		var texture = load(icon_path)
 		if white:
-			texture = ALibRuntime.Utils.UTexture.get_modulated_icon(texture)
+			texture = UtilR.Resources.UTexture.get_modulated_icon(texture)
 		return texture
 
 

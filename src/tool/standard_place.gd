@@ -81,7 +81,7 @@ func place_node(file_path: String, transform: Transform3D) -> void:
 		return
 	#print(selected_asset, scene_target)
 	
-	var unique_name = ALibRuntime.Utils.UName.incremental_name_check_in_nodes(instance.name, scene_target)
+	var unique_name = UtilR.Strings.UName.incremental_name_check_in_nodes(instance.name, scene_target)
 	if is_instance_valid(instance):
 		var scene_root = EditorInterface.get_edited_scene_root()
 		var undo_redo = EditorInterface.get_editor_undo_redo()

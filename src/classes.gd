@@ -5,10 +5,10 @@ const ToolBelt = preload("res://addons/ray_tool/src/gui/tool_belt.gd")
 const UtilsLocal = preload("res://addons/ray_tool/src/util/utils_local.gd")
 
 
-const LineSlider = preload("uid://dgkq7atn21a7j") #! resolve ALibRuntime.UICustom.LineSlider
-const FoldContainer = preload("uid://cired8e0beo1l") #! resolve ALibRuntime.UICustom.FoldContainer
+const LineSlider = preload("uid://dgkq7atn21a7j") #! resolve UIRuntime.LineSlider
+const FoldContainer = preload("uid://cired8e0beo1l") #! resolve UIRuntime.FoldContainer
 const PluginButton = preload("uid://redtm8tuamgm") #! resolve UIPlugin.PluginButton
-const VectorContainer = preload("uid://dmxa5afpv756t") #! resolve ALibRuntime.UICustom.VectorContainer
+const VectorContainer = preload("uid://dmxa5afpv756t") #! resolve UIRuntime.VectorContainer
 const Vector3Container = VectorContainer.Vector3Container
 const SetNodeContainer = preload("uid://bu0fnn4xu58hp") #! resolve UIPlugin.SetNodeContainer
 const EditorIcons = preload("uid://viocyrti6wce") #! resolve UIPlugin.EditorIcons

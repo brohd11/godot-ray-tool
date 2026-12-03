@@ -1,5 +1,5 @@
 class_name RayToolBase
-extends "res://addons/_lib/brohd/src/alib_editor/misc/editor_raycast/component/3D/tool_3D.gd"
+extends "res://addons/_lib/editor_raycast/src/component/tool_3D.gd"
 
 const RTClasses = preload("res://addons/ray_tool/src/classes.gd")
 const RayTool = RTClasses.RayTool
@@ -127,17 +127,17 @@ func remove_cursor(free_instance:=false):
 func _change_asset_preview_instance(new_scene_path:String):
 	if asset_preview_cursor:
 		if is_instance_valid(cursor_instance):
-			if ALibRuntime.Utils.UResource.get_object_file_path(cursor_instance) == new_scene_path:
+			if UtilR.Objects.UObject.get_object_file_path(cursor_instance) == new_scene_path:
 				return
 			cursor_instance.queue_free()
 		
 		cursor_instance = UtilsLocal.instance_file(_get_selected_asset())
 		var preview_material = UtilsLocal.get_preview_material()
-		var meshes = ALibRuntime.Utils.UNode.get_all_nodes_of_type(cursor_instance, MeshInstance3D)
+		var meshes = UtilR.UNode.get_all_nodes_of_type(cursor_instance, MeshInstance3D)
 		for m:MeshInstance3D in meshes:
 			for i in range(m.get_surface_override_material_count()):
 				m.set_surface_override_material(i, preview_material)
-		var colliders = ALibRuntime.Utils.UNode.get_all_nodes_of_type(cursor_instance, CollisionShape3D)
+		var colliders = UtilR.UNode.get_all_nodes_of_type(cursor_instance, CollisionShape3D)
 		for c:CollisionShape3D in colliders:
 			c.disabled = true
 			c.hide()
