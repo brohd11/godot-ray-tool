@@ -491,6 +491,7 @@ func _build_nodes():
 		return
 	
 	var editor_icons = EditorIcons
+	var editor_scale = EditorInterface.get_editor_scale()
 	
 	#_create_viewport_guis()
 	
@@ -838,8 +839,8 @@ func _build_nodes():
 	
 	current_asset_item_list = FileSystemItemList.new()
 	current_asset_item_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	current_asset_item_list.custom_minimum_size.y = 128
-	current_asset_item_list.fixed_column_width = 64
+	current_asset_item_list.custom_minimum_size.y = 128 * editor_scale
+	current_asset_item_list.fixed_column_width = 64 * editor_scale
 	current_asset_item_list.max_columns = 0
 	current_asset_item_list.icon_mode = ItemList.ICON_MODE_TOP
 	current_asset_item_list.max_text_lines = 2

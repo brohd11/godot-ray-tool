@@ -101,6 +101,9 @@ func _disable_plugin() -> void:
 
 func _enter_tree() -> void:
 	instance = self
+	
+	EditorNodeRef.get_instance()
+	
 	_instance_tools()
 	
 	add_tool_menu_item(_get_plugin_name(), _instance_gui)
@@ -275,12 +278,17 @@ func _recieve_paths(paths:Array):
 		set_current_assets([])
 		return
 	var valid_paths = []
+	var scnroot = EditorInterface.get_edited_scene_root()
+	var scn_path = ""
+	if is_instance_valid(scnroot):
+		scn_path = scnroot.scene_file_path
+	
 	for path in paths:
-		if path ==  EditorInterface.get_edited_scene_root().scene_file_path:
+		if scn_path and path == scn_path:
 			print("Path is the current scene.")
 			continue
 		if not UtilsLocal.is_file_node3D(path):
-			printerr("File does not appear to be Node3D: %s" % path)
+			print("File does not appear to be Node3D: %s" % path)
 			continue
 		valid_paths.append(path)
 	
