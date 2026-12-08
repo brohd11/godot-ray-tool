@@ -10,6 +10,7 @@ var collection_container = CollectionContainer.new()
 
 var tools_main_container:MarginContainer
 var enable_button:Button = PluginButton.new("Object", null, "").get_button()
+var collections_button:Button = PluginButton.new("FileThumbnail", null, "").get_button()
 var tools_controls_hbox:= HBoxContainer.new()
 
 var enabled:bool
@@ -19,14 +20,12 @@ func get_persistent_data():
 	var current_collection = collection_container.get_current_collection_name()
 	if current_collection != null:
 		data[Data.CURRENT_COLLECTION] = current_collection
-	data[Data.LAYOUT] = collection_container.get_layout()
 	return data
 
 func set_persistent_data(data:Dictionary):
 	var current_collection = data.get(Data.CURRENT_COLLECTION)
 	if current_collection != null:
 		collection_container.set_current_collection_by_name(current_collection)
-	collection_container.set_layout(data.get(Data.LAYOUT, false))
 
 func _overlay_ready() -> void:
 	_build_nodes()
@@ -43,7 +42,6 @@ func set_enable(state:bool):
 		collection_container.hide()
 		tools_controls_hbox.hide()
 	
-	collection_container.resize_item_list()
 	tools_main_container.set_anchors_and_offsets_preset.call_deferred(PRESET_BOTTOM_LEFT)
 
 
@@ -57,7 +55,12 @@ func _on_right_click():
 
 func _on_collections_button_pressed():
 	var options = CollectionPanel.get_collections_options(collection_container)
-	right_click_handler.display_on_control(options, collection_container.collections_button)
+	right_click_handler.display_on_control(options, collections_button)
+
+func _update_collections_button():
+	var display_name = collection_container.get_current_collection_display_name()
+	collections_button.text = display_name
+	collections_button.tooltip_text = display_name
 
 
 
@@ -77,10 +80,9 @@ func _build_nodes():
 	full_vbox.add_child(bottom_wide_hbox)
 	bottom_wide_hbox.mouse_filter = Control.MOUSE_FILTER_STOP #^ this will stop the side panels from passing
 	
-	collection_container.vertical_layout = false
 	collection_container.viewport = viewport
 	bottom_wide_hbox.add_child(collection_container)
-	collection_container.collection_button_pressed.connect(_on_collections_button_pressed)
+	collection_container.current_collection_changed.connect(_update_collections_button)
 	collection_container.left_clicked.connect(_on_left_click)
 	collection_container.right_clicked.connect(_on_right_click)
 	
@@ -113,10 +115,16 @@ func _build_nodes():
 	
 	tools_controls_hbox = HBoxContainer.new()
 	tools_main_hbox.add_child(tools_controls_hbox)
+	tools_controls_hbox.size_flags_vertical = Control.SIZE_SHRINK_END
 	tools_controls_hbox.hide()
+	
+	collections_button.flat = true
+	collections_button.pressed.connect(_on_collections_button_pressed)
+	collections_button.size_flags_vertical = Control.SIZE_SHRINK_END
+	tools_controls_hbox.add_child(collections_button)
+	_update_collections_button()
 	
 	tools_main_container.set_anchors_and_offsets_preset.call_deferred(PRESET_BOTTOM_LEFT)#, Control.PRESET_MODE_KEEP_SIZE)
 
 class Data:
 	const CURRENT_COLLECTION = &"tool_belt.data.current_collection"
-	const LAYOUT = &"tool_belt.data.layout"

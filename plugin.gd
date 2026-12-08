@@ -104,6 +104,10 @@ func _enter_tree() -> void:
 	
 	EditorNodeRef.get_instance()
 	
+	var collections_path = (Collections.CollectionPanel as GDScript).resource_path
+	EditorPanelSingleton.register_tab("Collection", collections_path)
+	EditorPanelSingleton.register_panel("Collection", collections_path)
+	
 	_instance_tools()
 	
 	add_tool_menu_item(_get_plugin_name(), _instance_gui)
