@@ -1,5 +1,6 @@
 extends VBoxContainer
 
+#! gdp-strip-cast SettingHelper
 
 const FileSystemItemList = UIPlugin.FileSystemItemListSimple
 const EditorRaycast3D = preload("uid://lndh784iqe2c") #! resolve EditorRaycast.Singleton

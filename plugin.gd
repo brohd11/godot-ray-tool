@@ -1,6 +1,8 @@
 @tool
 extends EditorPlugin
 
+#! gdp-strip-cast SettingHelper
+
 const EditorRaycast3D = preload("uid://lndh784iqe2c") #! resolve EditorRaycast.Singleton
 const RaycastMode = EditorRaycast3D.Raycast.RaycastMode
 
