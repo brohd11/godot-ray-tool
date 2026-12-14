@@ -2,8 +2,8 @@
 extends RTOverlay
 
 const CollectionContainer = preload("uid://xet37p8u2gvo") #! resolve Collections.CollectionContainer
-
 const CollectionPanel = preload("uid://c87w1a3d745fa") #! resolve Collections.CollectionPanel
+const EditorPreviewAdapter = preload("res://addons/_lib/collections/src/class/editor_preview_adapter.gd") #! resolve Collections.EditorPreviewAdapter
 
 var right_click_handler := UtilR.Nodes.PopupMenus.Placer.new()
 var collection_container = CollectionContainer.new()
@@ -82,6 +82,7 @@ func _build_nodes():
 	
 	collection_container.viewport = viewport
 	bottom_wide_hbox.add_child(collection_container)
+	EditorPreviewAdapter.attach(collection_container)
 	collection_container.current_collection_changed.connect(_update_collections_button)
 	collection_container.left_clicked.connect(_on_left_click)
 	collection_container.right_clicked.connect(_on_right_click)
