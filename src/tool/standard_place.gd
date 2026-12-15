@@ -34,12 +34,13 @@ func use_standard_cursor():
 	return false
 
 func _on_scene_target_set(node):
-	print("NODE ", node)
 	scene_target = node
 
 
 func get_state() -> Dictionary:
 	var state = {}
+	if not is_instance_valid(scene_target): # freed when its scene closes
+		return state
 	var scene_target_scene_path = UtilsLocal.get_scene_node_path(scene_target)
 	if not scene_target_scene_path.is_empty():
 		state[State.SCENE_TARGET] = scene_target_scene_path
@@ -52,7 +53,8 @@ func set_state(state:Dictionary):
 		var node = UtilsLocal.get_node_by_path(node_path)
 		if is_instance_valid(node):
 			scene_target = node
-			scene_target_container.set_node.call_deferred(node)
+			if is_instance_valid(scene_target_container):
+				scene_target_container.set_node.call_deferred(node)
 
 func scene_changed(_new_root):
 	if not is_instance_valid(scene_target_container): return

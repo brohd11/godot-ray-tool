@@ -42,6 +42,17 @@ func get_gui_elements():
 
 func _on_mm_node_set(node):
 	mm_node = node
+	_clear_selection()
+
+## Setting the node leaves it selected, and its AABB gizmo grows to cover the whole painted area.
+func _clear_selection():
+	EditorInterface.get_selection().clear()
+
+func _mm_node_valid() -> bool:
+	if not is_instance_valid(mm_node) or not is_instance_valid(mm_node.multimesh):
+		printerr("MultiMesh node not set, or it has no MultiMesh. Must set first.")
+		return false
+	return true
 
 #func _set_multi_mesh_node():
 	#var node = UtilsLocal.get_single_sel_node()
@@ -155,8 +166,8 @@ func _init_callback():
 
 
 func _on_lmb_pressed():
-	var raycast = _get_last_raycast_result()
-	var transform = _get_raycast_transform()
+	if not _mm_node_valid(): return
+	_clear_selection()
 	var multimesh = mm_node.multimesh as MultiMesh
 	
 	var ins_count = multimesh.instance_count
@@ -174,8 +185,8 @@ func _on_lmb_pressed():
 	
 	_mouse_pressed = true
 	while _mouse_pressed:
-		var new_transform = _get_raycast_transform()
-		if is_position_valid(new_transform.origin, transforms, 0.1):
+		var new_transform = _get_raycast_transform(true)
+		if new_transform != null and is_position_valid(new_transform.origin, transforms, 0.1):
 			transforms.append(new_transform)
 			multimesh.instance_count += 1
 			for i in range(transforms.size()):
@@ -190,9 +201,6 @@ func _on_lmb_pressed():
 
 func _on_lmb_released():
 	_mouse_pressed = false
-	
-	
-	print("REL")
 
 func _on_lmb_ctrl_pressed():
 	pass

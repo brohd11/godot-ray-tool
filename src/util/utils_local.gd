@@ -19,7 +19,7 @@ static func get_preview_material():
 	preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return preview_material
 
-static func get_scene_node_path(node:Node):
+static func get_scene_node_path(node): # untyped: a freed Node errors on a typed param
 	var editor_scene_root = EditorInterface.get_edited_scene_root()
 	if is_instance_valid(editor_scene_root) and is_instance_valid(node):
 		#if node == editor_scene_root or node.owner == editor_scene_root: #^ this should be fine to remove, you may want to place under editable for example
