@@ -83,11 +83,12 @@ static func check_terrain_3D_node(node):
 		return false
 	return node.get_class() == Keys.TERRAIN_3D
 
-static func is_node3d_editor_open():
-	var main_screen = EditorInterface.get_editor_main_screen()
-	for c in main_screen.get_children():
-		if c.get_class() == "Node3DEditor":
-			return c.visible
+static func is_node3d_editor_open() -> bool:
+	var viewport := EditorInterface.get_editor_viewport_3d(0)
+	if viewport == null:
+		return false
+	var container := viewport.get_parent()
+	return container is CanvasItem and container.is_visible_in_tree()
 
 static func get_vector_container(type:VectorContainer.Mode=VectorContainer.Mode.POSITION, default_val=null):
 	var vbox = VBoxContainer.new()
