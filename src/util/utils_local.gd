@@ -41,8 +41,13 @@ static func instance_file(file_path:String):
 	var res = load(file_path)
 	if res is PackedScene:
 		return res.instantiate()
-	else:
-		printerr("Unsupported file: %s" % file_path)
+	elif res is Mesh:
+		var mesh_instance = MeshInstance3D.new()
+		mesh_instance.mesh = res
+		mesh_instance.name = file_path.get_file().get_basename()
+		return mesh_instance
+	printerr("Unsupported file: %s" % file_path)
+	return null
 
 static func is_file_node3D(file_path:String):
 	var file_type = EditorInterface.get_resource_filesystem().get_file_type(file_path)
@@ -56,7 +61,7 @@ static func is_file_node3D(file_path:String):
 			else:
 				return false
 		
-	elif ClassDB.is_parent_class("Mesh", file_type):
+	elif ClassDB.is_parent_class(file_type, "Mesh"):
 		return true
 	elif file_type == "Script": #^ could handle these too
 		pass

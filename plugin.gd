@@ -160,6 +160,36 @@ func _exit_tree() -> void:
 
 
 
+## Space over a 3D viewport toggles the current tool, resuming with the last selected asset.
+## Handled here, not in the editor_raycast intercept, since that ignores input while disabled.
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.keycode != KEY_SPACE:
+		return
+	if event.shift_pressed or event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
+		return
+	if EditorRaycast3D.get_current_viewport() == null or not UtilsLocal.is_node3d_editor_open():
+		return
+	var focus_owner = get_viewport().gui_get_focus_owner()
+	if focus_owner is LineEdit or focus_owner is TextEdit:
+		return
+
+	if tool_enabled:
+		set_tool_enabled(false)
+	elif _can_reactivate():
+		set_tool_enabled(true)
+		current_tool.refresh_cursor.call_deferred()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+func _can_reactivate() -> bool:
+	if not is_instance_valid(current_tool):
+		return false
+	return not current_tool.requires_asset() or selected_asset != ""
+
+
 func _instance_tools():
 	RTClasses.Tools.StandardPlace.new()
 	RTClasses.Tools.MultiMeshPlace.new()

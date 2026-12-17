@@ -79,23 +79,20 @@ func _on_lmb_ctrl_pressed():
 func place_node(file_path: String, transform: Transform3D) -> void:
 	var instance = UtilsLocal.instance_file(file_path)
 	if not is_instance_valid(instance):
-		#printerr()
 		return
-	#print(selected_asset, scene_target)
-	
+
 	var unique_name = UtilR.Strings.UName.incremental_name_check_in_nodes(instance.name, scene_target)
-	if is_instance_valid(instance):
-		var scene_root = EditorInterface.get_edited_scene_root()
-		var undo_redo = EditorInterface.get_editor_undo_redo()
-		undo_redo.create_action("Place Node", UndoRedo.MergeMode.MERGE_DISABLE, scene_root)
-		undo_redo.add_do_method(scene_target, &"add_child", instance)
-		undo_redo.add_do_property(instance, &"owner", scene_root)
-		undo_redo.add_do_reference(instance)
-		undo_redo.add_undo_method(scene_target, &"remove_child", instance)
-		undo_redo.commit_action()
-		
-		instance.name = unique_name
-		instance.global_transform = transform
+	var scene_root = EditorInterface.get_edited_scene_root()
+	var undo_redo = EditorInterface.get_editor_undo_redo()
+	undo_redo.create_action("Place Node", UndoRedo.MergeMode.MERGE_DISABLE, scene_root)
+	undo_redo.add_do_method(scene_target, &"add_child", instance)
+	undo_redo.add_do_property(instance, &"owner", scene_root)
+	undo_redo.add_do_reference(instance)
+	undo_redo.add_undo_method(scene_target, &"remove_child", instance)
+	undo_redo.commit_action()
+
+	instance.name = unique_name
+	instance.global_transform = transform
 
 
 func erase_node(_viewport:Viewport) -> void:

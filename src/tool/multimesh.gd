@@ -17,6 +17,10 @@ func get_tool_name():
 func get_tool_icon():
 	return EditorIcons.get_icon_white("MultiMeshInstance3D")
 
+## Paints the MultiMesh's own mesh, so no asset is needed.
+func requires_asset() -> bool:
+	return false
+
 func get_gui_elements():
 	mm_container = FoldContainer.new()
 	mm_container.set_title("MultiMesh")

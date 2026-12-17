@@ -16,6 +16,7 @@ const RTEvent = RayTool.RTEvent
 var asset_preview_cursor:= false
 
 var cursor_instance:Node3D
+var _cursor_asset_path:String ## asset the cursor was built from (wrapped meshes have no scene_file_path)
 
 var selected_asset:String
 var current_assets:Array
@@ -44,6 +45,10 @@ func _init_callback():
 	pass
 
 func use_standard_cursor():
+	return true
+
+## Whether the tool needs a selected asset to run (checked when reactivating with Space).
+func requires_asset() -> bool:
 	return true
 
 
@@ -104,6 +109,9 @@ func draw_cursor():
 
 func _draw_asset_preview_cursor():
 	_change_asset_preview_instance(_get_selected_asset())
+	if not is_instance_valid(cursor_instance):
+		remove_cursor()
+		return
 	var final_transform = _get_raycast_transform(false)
 	cursor_instance.transform = final_transform
 	var scene_root = EditorInterface.get_edited_scene_root()
@@ -123,15 +131,21 @@ func remove_cursor(free_instance:=false):
 		cursor_instance.get_parent().remove_child(cursor_instance)
 	if free_instance:
 		cursor_instance.queue_free()
+		cursor_instance = null
+		_cursor_asset_path = ""
 
 func _change_asset_preview_instance(new_scene_path:String):
 	if asset_preview_cursor:
+		if new_scene_path == _cursor_asset_path:
+			return # same asset; a failed instance stays null instead of retrying each frame
 		if is_instance_valid(cursor_instance):
-			if UtilR.Objects.UObject.get_object_file_path(cursor_instance) == new_scene_path:
-				return
 			cursor_instance.queue_free()
-		
-		cursor_instance = UtilsLocal.instance_file(_get_selected_asset())
+
+		_cursor_asset_path = new_scene_path
+		cursor_instance = UtilsLocal.instance_file(new_scene_path)
+		if not is_instance_valid(cursor_instance):
+			cursor_instance = null
+			return
 		var preview_material = UtilsLocal.get_preview_material()
 		var meshes = UtilR.UNode.get_all_nodes_of_type(cursor_instance, MeshInstance3D)
 		for m:MeshInstance3D in meshes:
@@ -202,6 +216,8 @@ func _on_lmb_ctrl_released():
 func _clean_up():
 	if is_instance_valid(cursor_instance):
 		cursor_instance.queue_free()
+	cursor_instance = null
+	_cursor_asset_path = ""
 
 
 
