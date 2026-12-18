@@ -41,6 +41,33 @@ func _init_callback():
 	asset_preview_cursor = false
 
 
+#region Keys
+
+const CURSOR_KEY_DOWN = "BracketLeft"
+const CURSOR_KEY_UP = "BracketRight"
+
+## Adds [ / ] (cursor size) on top of the base keys. Echo is allowed so holding keeps resizing.
+func handle_key_input(event:InputEvent) -> EventType:
+	if event is InputEventKey and event.is_pressed():
+		var key = event.as_text_keycode()
+		if key == CURSOR_KEY_DOWN or key == CURSOR_KEY_UP:
+			return EventType.CUSTOM
+	return super(event)
+
+func intercept_handled_event(event_type:EventType, event:InputEvent, viewport:Viewport):
+	if event_type == EventType.CUSTOM and event is InputEventKey:
+		var key = event.as_text_keycode()
+		if key == CURSOR_KEY_DOWN:
+			rt_event.emit(RTEvent.CURSOR_SIZE_DECREASE)
+			return
+		elif key == CURSOR_KEY_UP:
+			rt_event.emit(RTEvent.CURSOR_SIZE_INCREASE)
+			return
+	super(event_type, event, viewport)
+
+#endregion
+
+
 #region GUI
 
 func get_gui_elements():
@@ -78,7 +105,8 @@ func get_gui_elements():
 	_placement_option = OptionButton.new()
 	_placement_option.add_item("Precise", Placement.PRECISE)
 	_placement_option.add_item("Scatter", Placement.SCATTER)
-	_placement_option.tooltip_text = "Precise: place at the mouse hit.\nScatter: fill the cursor radius to each MultiMesh's density."
+	var erase_mod = "Cmd" if OS.has_feature("macos") else "Ctrl"
+	_placement_option.tooltip_text = "Precise: place at the mouse hit.\nScatter: fill the cursor radius to each MultiMesh's density.\n%s+drag: erase within the cursor.\n[ / ]: cursor size." % erase_mod
 	_placement_option.item_selected.connect(func(idx): placement = _placement_option.get_item_id(idx))
 	placement_hbox.add_child(_placement_option)
 	mm_container.add_content(placement_hbox)
@@ -312,6 +340,37 @@ func _on_lmb_pressed():
 func _on_lmb_released():
 	_mouse_pressed = false
 
+## Erase stroke: remove enabled MultiMeshes' instances inside the cursor radius, one undo step.
+func _on_lmb_ctrl_pressed():
+	if _mouse_pressed:
+		return
+	var group:Array = _get_entries().filter(func(e): return e.is_usable() and e.is_enabled())
+	if group.is_empty():
+		printerr("No enabled MultiMesh to erase from. Add one, set its node (with a MultiMesh resource) and enable it.")
+		return
+	_clear_selection()
+
+	var targets:Array[Target] = []
+	for e in group:
+		targets.append(Target.new(e))
+
+	_mouse_pressed = true
+	while _mouse_pressed:
+		var hit = _get_last_raycast_result()
+		if hit != null:
+			var center:Vector3 = hit.get(EditorRaycast3D.Raycast.POSITION)
+			var radius:float = RayTool.instance._get_setting(RayTool.Settings.CURSOR_SIZE, 0.5)
+			for t in targets:
+				if t.remove_within(center, radius * radius):
+					t.write()
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+	_commit_action(targets.filter(func(t): return t.is_changed()), "Erase MultiMesh")
+
+## Cmd may be let go before the button, so _on_lmb_released ends the stroke too.
+func _on_lmb_ctrl_released():
+	_mouse_pressed = false
+
 
 func _precise_frame(targets:Array, paint_idx:Array, spatial:SpatialHash, changed:Dictionary):
 	var world_t = _get_raycast_transform(true)
@@ -388,11 +447,11 @@ func _set_transforms(multimesh_node:MultiMeshInstance3D, transforms:Array):
 	for i in range(transforms.size()):
 		multimesh_node.multimesh.set_instance_transform(i, transforms[i])
 
-func _commit_action(changed_targets:Array) -> void:
+func _commit_action(changed_targets:Array, action_name:="Paint MultiMesh") -> void:
 	if changed_targets.is_empty():
 		return
 	var undo_redo = EditorInterface.get_editor_undo_redo()
-	undo_redo.create_action("Paint MultiMesh", UndoRedo.MergeMode.MERGE_DISABLE, EditorInterface.get_edited_scene_root())
+	undo_redo.create_action(action_name, UndoRedo.MergeMode.MERGE_DISABLE, EditorInterface.get_edited_scene_root())
 	for t:Target in changed_targets:
 		undo_redo.add_do_method(self, &"_set_transforms", t.node, t.transforms.duplicate())
 		undo_redo.add_undo_method(self, &"_set_transforms", t.node, t.old_transforms)
@@ -439,6 +498,18 @@ class Target:
 		transforms.append(_to_local * world_t)
 		world_positions.append(world_t.origin)
 		_changed = true
+
+	## Drops every instance within sqrt(radius_sq) of center (world space). Returns whether any were removed.
+	func remove_within(center:Vector3, radius_sq:float) -> bool:
+		var removed = false
+		for i in range(world_positions.size() - 1, -1, -1):
+			if world_positions[i].distance_squared_to(center) <= radius_sq:
+				world_positions.remove_at(i)
+				transforms.remove_at(i)
+				removed = true
+		if removed:
+			_changed = true
+		return removed
 
 	func is_changed() -> bool:
 		return _changed

@@ -26,6 +26,8 @@ enum RTEvent{
 	PLANE_OFFSET_DECREASE,
 	DISABLE,
 	NEXT_ASSET,
+	CURSOR_SIZE_INCREASE,
+	CURSOR_SIZE_DECREASE,
 }
 
 static func register_tool(tool_instance:RefCounted, tool_path:String):
@@ -383,6 +385,10 @@ func _on_rt_event(event:RTEvent):
 		adjust_plane_offset(false)
 	elif event == RTEvent.NEXT_ASSET:
 		select_from_current_assets()
+	elif event == RTEvent.CURSOR_SIZE_INCREASE:
+		adjust_cursor_size(true)
+	elif event == RTEvent.CURSOR_SIZE_DECREASE:
+		adjust_cursor_size(false)
 	
 	_adjust_grid_orientation()
 	if is_instance_valid(current_tool):
@@ -418,6 +424,26 @@ func adjust_plane_offset(increase:bool):
 	else:
 		plane_offset -= adjust_amount
 	_set_setting(Settings.PLANE_OFFSET, plane_offset)
+
+## Scales the cursor radius (fine steps when small, fast when large), snapped to 0.05, min 0.05.
+func adjust_cursor_size(increase:bool):
+	var radius:float = _get_setting(Settings.CURSOR_SIZE, 0.5)
+	if increase:
+		radius = maxf(snappedf(radius * 1.25, 0.05), radius + 0.05)
+	else:
+		radius = maxf(minf(snappedf(radius / 1.25, 0.05), radius - 0.05), 0.05)
+	_set_setting(Settings.CURSOR_SIZE, radius)
+	_resize_cursor_mesh()
+
+## Cursor mesh footprint only (height kept), so the shader circle isn't clipped after a resize.
+func _resize_cursor_mesh():
+	if not is_instance_valid(cursor):
+		return
+	var diameter = _get_setting(Settings.CURSOR_SIZE, 0.5) * 2
+	if cursor.mesh is BoxMesh:
+		cursor.mesh.size = Vector3(diameter, cursor.mesh.size.y, diameter)
+	elif cursor.mesh is PlaneMesh:
+		cursor.mesh.size = Vector2(diameter, diameter)
 
 
 
