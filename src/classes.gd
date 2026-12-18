@@ -12,6 +12,8 @@ const VectorContainer = preload("uid://dmxa5afpv756t") #! resolve UIRuntime.Vect
 const Vector3Container = VectorContainer.Vector3Container
 const SetNodeContainer = preload("uid://bu0fnn4xu58hp") #! resolve UIPlugin.SetNodeContainer
 const EditorIcons = preload("uid://viocyrti6wce") #! resolve UIPlugin.EditorIcons
+const LineSubmit = preload("uid://vtkuh2gtwy1b") #! resolve Dialogs.Handlers.LineSubmit
+const Confirmation = preload("uid://dwhlbgevd62gg") #! resolve Dialogs.Handlers.Confirmation
 
 class Shaders:
 	const CURSOR_PLANE = preload("res://addons/ray_tool/src/util/cursor_plane.gdshader")
