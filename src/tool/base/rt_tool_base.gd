@@ -49,7 +49,18 @@ func use_standard_cursor():
 
 ## Whether the tool needs a selected asset to run (checked when reactivating with Space).
 func requires_asset() -> bool:
-	return true
+	return _uses_current_assets()
+
+#region Built-in dock sections (override to hide ones the tool ignores)
+func _uses_raycast() -> bool: return true
+func _uses_plane() -> bool: return true
+func _uses_terrain_3d() -> bool: return true
+func _uses_cursor() -> bool: return use_standard_cursor()
+func _uses_grid() -> bool: return true
+func _uses_transform() -> bool: return true
+func _uses_randomize() -> bool: return true
+func _uses_current_assets() -> bool: return true
+#endregion
 
 
 func get_tool_name():

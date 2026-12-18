@@ -247,6 +247,7 @@ func _set_current_tool_by_path(path:String):
 
 func _set_current_tool(index:int):
 	rt_instance.set_current_tool(tool_option.get_item_metadata(index))
+	_refresh_builtin_containers()
 	_toggle_tool_gui_elements()
 
 
@@ -270,9 +271,22 @@ func _toggle_tool_gui_elements():
 		if overlay_array != null:
 			for overlay in overlay_array:
 				overlay.visible = show_gui
+
+## Shows each built-in section if the current tool uses it (RayToolBase._uses_*) and the raycast mode allows it.
+func _refresh_builtin_containers():
+	var tool = _get_current_tool(false)
+	var uses = func(method:StringName) -> bool:
+		return not is_instance_valid(tool) or tool.call(method)
+	var mode = raycast_option.selected as RaycastMode
 	
-	if rt_instance.current_tool_uses_cursor():
-		pass
+	raycast_container.visible = uses.call(&"_uses_raycast")
+	cursor_container.visible = uses.call(&"_uses_cursor")
+	transform_container.visible = uses.call(&"_uses_transform")
+	randomize_container.visible = uses.call(&"_uses_randomize")
+	current_assets_container.visible = uses.call(&"_uses_current_assets")
+	plane_container.visible = mode == RaycastMode.PLANE and uses.call(&"_uses_plane")
+	terrain_3D_container.visible = mode == RaycastMode.TERRAIN_3D and uses.call(&"_uses_terrain_3d")
+	grid_container.visible = mode in [RaycastMode.PLANE, RaycastMode.TERRAIN_3D] and uses.call(&"_uses_grid")
 
 
 func _on_enable_button_toggled(state:bool):
@@ -300,19 +314,8 @@ func _on_options_button_pressed():
 
 func change_mode(new_mode:RaycastMode) -> void:
 	raycast_option.selected = new_mode as int
-	terrain_3D_container.hide()
-	plane_container.hide()
-	grid_container.hide()
+	_refresh_builtin_containers()
 	_toggle_tool_gui_elements()
-	
-	if new_mode == RaycastMode.FREE:
-		pass
-	elif new_mode == RaycastMode.PLANE:
-		plane_container.show()
-		grid_container.show()
-	elif new_mode == RaycastMode.TERRAIN_3D:
-		terrain_3D_container.show()
-		grid_container.show()
 
 
 func _on_raycast_mode_changed(sel:int):
