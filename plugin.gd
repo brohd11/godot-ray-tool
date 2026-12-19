@@ -108,9 +108,10 @@ func _enter_tree() -> void:
 	
 	EditorNodeRef.get_instance()
 	
-	var collections_path = (Collections.CollectionPanel as GDScript).resource_path
-	EditorPanelSingleton.register_tab("Collection", collections_path)
-	EditorPanelSingleton.register_panel("Collection", collections_path)
+	if not EditorPanelSingleton.get_registered_panels().has("Collection"):
+		var collections_path = (Collections.CollectionPanel as GDScript).resource_path
+		EditorPanelSingleton.register_tab("Collection", collections_path)
+		EditorPanelSingleton.register_panel("Collection", collections_path)
 	
 	_instance_tools()
 	
